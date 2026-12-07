@@ -1,0 +1,1651 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#f8f6ec">
+<meta name="format-detection" content="telephone=no">
+<title>Запрограмуй робота</title>
+<style>
+/* ----- Зошит у клітинку ----- */
+:root{
+  --paper:#f8f6ec; --grid:#c9dcea;
+  --ink:#1b2e8c; --deep:#101d63;  /* кулькова ручка */
+  --red:#c81d20; --margin:#e77068;  /* ручка вчителя */
+  --pencil:#596079;
+  --yellow:#ffe25a; --green:#bfe89f; --gd:#69c356;  /* стікери «повторити» і «якщо» */
+  --pink:#ff4a9c;  /* маркер */
+  --white:#fffefa;
+  /* розміри виставляє скрипт (fit) */
+  --u:48px; --g:18px; --fx:0px; --fy:0px; --mx:-9px; --mf:14.5px;
+  --fs:calc(var(--u) * .32);
+  --ra:2px 6px 3px 7px / 6px 2px 7px 3px; --rb:9px 3px 8px 4px / 4px 9px 3px 8px; --rc:14px 5px 16px 6px / 6px 15px 5px 14px;  /* нерівні кути */
+  --sans:system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --hand:Georgia, "Noto Serif", "Droid Serif", "Times New Roman", serif;
+}
+*{box-sizing:border-box; margin:0; padding:0; touch-action:manipulation}
+html,body{height:100%; overflow:hidden; background:#f8f6ec; overscroll-behavior:none}
+body{position:fixed; left:0; top:0; width:100%}
+body{
+  color:var(--ink); font:italic 700 var(--fs)/1 var(--sans);
+  -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent; -webkit-text-size-adjust:100%;
+}
+button,a{font:inherit; color:inherit; background:none; border:0; border-radius:0; cursor:pointer; -webkit-appearance:none; appearance:none; text-decoration:none}
+button:disabled{cursor:default}
+svg{display:block; overflow:visible; pointer-events:none}
+[hidden]{display:none !important}
+.defs{position:absolute; width:0; height:0}
+
+/* штрихи ручки */
+.pen{fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke}
+.thin{stroke-width:1.15}
+.fat{stroke-width:2.6}
+.dash{stroke-dasharray:3.2 3.4}
+.pf{fill:var(--white)}
+.inkf{fill:currentColor; stroke:currentColor}
+.gf{fill:var(--gd)}
+
+/* ----- сторінка ----- */
+.app, #final{
+  background-color:var(--paper);
+  background-image:
+    linear-gradient(90deg, rgba(16,29,99,.10), rgba(16,29,99,0) 9px),
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size:100% 100%, var(--g) var(--g), var(--g) var(--g);
+  background-position:0 0, var(--fx) var(--fy), var(--fx) var(--fy);
+}
+.app{
+  position:relative; max-width:560px; margin:0 auto; overflow:hidden; box-shadow:0 0 0 1px rgba(16,29,99,.12);
+  height:100vh; height:var(--ih, 100vh);
+}
+@supports (height:100dvh){.app{height:100dvh}}
+.app::before, #final::before{
+  content:""; position:absolute; top:0; bottom:0; left:var(--mx); width:1.5px; background:var(--margin);
+}
+.page{
+  position:relative; height:100%; display:flex; flex-direction:column;
+  padding:3px 9px 6px;
+  padding:max(3px, env(safe-area-inset-top)) max(9px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(9px, env(safe-area-inset-left));
+}
+.page > *{flex:0 0 auto}
+
+/* ----- шапка ----- */
+.head{height:42px; display:flex; align-items:center}
+.title{
+  position:relative; white-space:nowrap; padding-bottom:5px;
+  font:italic 700 19px/1 var(--hand); letter-spacing:.01em;
+  transform:rotate(-1.4deg); transform-origin:0 100%;
+}
+.title small{display:block; margin:0 0 2px 1px; font:italic 400 12px/1 var(--hand); color:var(--pencil); letter-spacing:0}
+.title svg{position:absolute; left:-2px; bottom:-2px; width:calc(100% + 6px); height:7px}
+[data-exam] #name{color:var(--red)}
+.memw{margin-left:auto; text-align:center; font:italic 400 10.5px/1 var(--hand); color:var(--pencil)}
+#mem{
+  display:block; margin-top:1px; padding:2px 7px 3px; white-space:nowrap;
+  font:italic 700 15px/1 var(--hand); color:var(--ink); background:var(--paper);
+  border:1.6px solid var(--ink); border-radius:var(--rb);
+  transform:rotate(1.2deg);
+}
+.bar{display:flex; height:5px; margin:2px 1px 0}
+.bar i{flex:1 1 0; margin:0 1px; border:1px solid var(--ink); border-radius:1px 2px 1px 2px}
+.bar i.on{background:var(--ink)}
+.memw.full #mem{background:var(--ink); color:#fff}
+.memw.blink{animation:blink .5s 2}
+.stars{display:flex; align-items:center; margin-left:8px; transform:rotate(-2deg)}
+.stars svg{width:21px; height:21px; margin-left:1px; stroke-linejoin:round; stroke-linecap:round}
+.on{fill:var(--red); stroke:var(--red); stroke-width:1.6}
+.no{fill:none; stroke:var(--pencil); stroke-width:1.5; stroke-dasharray:2.4 2.3}
+.stars svg:nth-child(2){transform:translateY(-2px) rotate(7deg)}
+.stars svg:nth-child(3){transform:translateY(1px) scale(.9)}
+.ticks{display:flex; margin-left:8px}
+.ticks i{
+  position:relative; width:19px; height:19px; margin-left:4px; color:var(--red);
+  border:1.6px solid var(--ink); border-radius:3px 2px 4px 2px; background:var(--white);
+}
+.ticks .now{border-style:dashed; animation:pulse .6s ease-in-out infinite alternate}
+.ticks svg{position:absolute; left:1px; top:-4px; width:20px; height:20px}
+.fin{
+  flex:0 0 auto; height:48px; min-width:48px; margin-left:6px; padding:0 2px;
+  font:italic 700 13px/1 var(--hand); color:var(--ink);
+}
+.fin span{border-bottom:1.5px solid var(--ink); padding-bottom:1px}
+
+/* ----- поле ----- */
+.board{flex:1 1 0; min-height:48px; position:relative}
+#cap{position:absolute; left:0; right:0; top:7px; display:none; text-align:center; font:italic 400 17px/1 var(--hand); transform:rotate(-1deg)}
+.cap #cap{display:block}
+[data-exam] #cap{font-weight:700; text-decoration:underline}
+#field{position:absolute}
+#fg, .fsvg{position:absolute; left:0; top:0; width:100%; height:100%}
+.wash{fill:rgba(27,46,140,.11)}
+.hatch{fill:none; stroke:var(--ink); stroke-opacity:.72; stroke-width:1.05; stroke-linecap:round; vector-effect:non-scaling-stroke}
+.cl{stroke-width:1.2; stroke-opacity:.85}
+.eg{stroke-width:2.1}
+.cell{position:absolute}
+.cell svg{position:absolute; left:8%; top:8%; width:84%; height:84%; transition:transform .2s}
+.cell.on svg{transform:translate(31%,-30%) scale(.46)}
+.cell .fo, .locked .cell .fc{display:block}
+.cell .fc, .locked .cell .fo{display:none}
+.cell.deny .fc{animation:deny .5s}
+#robot{position:absolute; left:0; top:0; z-index:2; transition:transform .35s cubic-bezier(.4,.1,.3,1); will-change:transform}
+#robot svg{width:100%; height:100%; transform-origin:50% 80%}
+#robot.bump svg{animation:bump .45s}
+#robot.hang svg{animation:grab .5s; transform:rotate(13deg) translateY(5%)}
+#robot.hang::after{
+  content:""; position:absolute; right:-4%; top:-12%; width:36%; height:36%;
+  border:2.5px dashed var(--red); border-radius:50%; background:var(--paper); animation:spin 1.8s linear infinite;
+}
+#robot.shrug svg{animation:deny .5s}
+#robot.win svg{animation:hop .45s}
+#tally{
+  position:absolute; display:flex; align-items:center; white-space:nowrap;
+  font:italic 700 15px/1 var(--hand); color:var(--ink);
+}
+#tally svg{width:20px; height:20px}
+.hi #tally{right:0; bottom:100%; margin-bottom:5px}
+.lo #tally{right:100%; top:2px; margin-right:9px; flex-direction:column}
+.lo #tally b{margin-top:2px}
+.ann{
+  position:absolute; display:none; align-items:center; white-space:nowrap;
+  font:italic 400 13px/1 var(--hand); color:var(--ink);
+}
+.hi .ann{display:flex}
+.ann svg{width:15px; height:15px; margin:0 2px}
+#a1{bottom:100%; margin-bottom:3px; transform:translateX(-22%) rotate(-4deg)}
+#a2{top:100%; margin-top:3px; transform:translateX(-78%) rotate(-3deg)}
+#x2{
+  position:absolute; left:100%; bottom:0; margin-left:6px;
+  font:italic 700 17px/1 var(--hand); color:var(--red); transform:rotate(-8deg);
+}
+.hi #x2{left:0; bottom:auto; top:100%; margin:5px 0 0}
+#okm{position:absolute; left:50%; top:50%; width:74px; height:74px; margin:-40px 0 0 -34px; z-index:3; color:var(--red); opacity:0}
+#okm.go{animation:stamp .6s}
+.flip{animation:flip .35s}
+.out{animation:out .2s forwards}
+
+/* ----- повідомлення ----- */
+.mw{position:relative; margin:1px 0 3px}
+.msg{
+  position:relative; display:flex; align-items:center;
+  font:normal 700 var(--mf)/1.22 var(--sans); color:var(--deep);
+}
+.msg.err{padding-left:30px}
+.msg.err::before, #bad b{
+  content:"!"; position:absolute; left:1px; top:50%; width:22px; height:22px; margin-top:-11px;
+  border-radius:50%; background:var(--red); color:#fff; text-align:center;
+  font:normal 900 16px/22px var(--sans); transform:rotate(-8deg);
+}
+#msg.err{animation:nudge .4s}
+#mm{position:absolute; left:0; right:0; top:0; visibility:hidden; pointer-events:none}
+
+/* ----- паперові смужки і стікери ----- */
+.slip{
+  position:relative; display:inline-flex; align-items:center; justify-content:center;
+  min-width:var(--u); height:var(--u); padding:0 calc(var(--u) * .15);
+  background:var(--white); color:var(--ink);
+  border:1.6px solid var(--ink); border-radius:var(--ra);
+  box-shadow:1.5px 2.5px 0 rgba(16,29,99,.30);
+  white-space:nowrap;
+}
+.mv{width:var(--u); padding:0}
+.arr{width:calc(var(--u) * .56); height:calc(var(--u) * .56)}
+.arr.down{transform:rotate(90deg)} .arr.left{transform:rotate(180deg)} .arr.up{transform:rotate(-90deg)}
+.ico{width:calc(var(--fs) * 1.3); height:calc(var(--fs) * 1.3); flex:0 0 auto; margin:0 3px}
+.note{position:relative; box-shadow:2px 3px 0 rgba(16,29,99,.26)}
+.y{background:linear-gradient(#ffd93a, var(--yellow) 7px)}
+.gn{background:linear-gradient(#aedd8b, var(--green) 6px)}
+.br{position:relative; flex:0 0 auto; width:9px}  /* саме width: Safari не рахує flex-basis у ширині стікера */
+.br svg{position:absolute; left:0; top:0; width:100%; height:100%}
+.br.r{transform:scaleX(-1)}
+
+/* ----- програма ----- */
+.prog{position:relative; min-height:calc(var(--u) * 2 + 21px); cursor:pointer}
+.prog.one{min-height:calc(var(--u) + 8px)}
+#pl{display:flex; flex-wrap:wrap; align-items:center; align-content:flex-start; padding-top:2px}
+#pl > *{flex:0 0 auto; margin:0 4px 5px 0}
+#pl > .cur:last-child{margin-right:0}
+#pl > .slip:nth-child(3n+1){transform:rotate(-1.6deg)}
+#pl > .slip:nth-child(3n+2){transform:rotate(1.2deg)}
+#pl > .rep, #pl > .iff{flex:0 1 auto}
+.rep{
+  display:flex; align-items:stretch; max-width:100%; min-height:calc(var(--u) * 2 + 14px);
+  padding:3px 4px 3px 5px; border-radius:1px 2px 9px 2px; transform:rotate(-.4deg);
+}
+.rep::before, .sheet::before{  /* смужка скотчу */
+  content:""; position:absolute; top:-2px; left:-15px; width:38px; height:12px; z-index:2;
+  transform:rotate(-40deg); pointer-events:none;
+  background:repeating-linear-gradient(90deg, rgba(105,195,86,.84) 0, rgba(105,195,86,.84) 5px, rgba(255,254,250,.84) 5px, rgba(255,254,250,.84) 10px);
+  box-shadow:0 1px 0 rgba(16,29,99,.18);
+}
+.rh{flex:0 0 auto; display:flex; flex-direction:column; width:calc(var(--u) * 1.34)}
+.rl{flex:1 1 auto; min-height:48px; font-size:calc(var(--fs) * .75); letter-spacing:-.015em; transform:rotate(-2deg)}
+.cnt{flex:0 0 auto; width:100%; padding:0; font:italic 700 calc(var(--u) * .44)/1 var(--hand); transform:rotate(1.2deg)}
+.cnt svg{width:9px; height:calc(var(--u) * .46); margin-left:3px}
+.kids{flex:0 1 auto; min-width:0; display:flex; flex-wrap:wrap; align-items:center; align-content:center; padding-left:3px}
+.kids > *{flex:0 0 auto; margin:1px 4px 1px 0}
+.kids > .iff{flex:0 1 auto}
+.kids > .slip:nth-child(odd){transform:rotate(-1.8deg)}
+.kids > .slip:nth-child(even){transform:rotate(1.4deg)}
+.iff{
+  display:flex; align-items:stretch; max-width:100%; min-height:calc(var(--u) + 2px);
+  padding:1px 2px 1px 0; border-radius:2px 1px 2px 6px; transform:rotate(.6deg);
+}
+.il{position:relative; flex:0 0 auto; display:flex; align-items:center; min-width:48px; min-height:48px; padding:0 0 0 7px; white-space:nowrap}
+.il .ico{margin-right:1px}
+.iff .br{width:7px; margin:3px 0}
+.iff .slip{padding:0 calc(var(--u) * .12)}
+.iff .kids{padding-left:2px}
+.iff .kids > *{margin:0 3px 0 0}
+.open{outline:2.4px solid var(--ink); outline-offset:-1px; box-shadow:3px 5px 0 rgba(16,29,99,.34)}
+.tr{outline:2px dashed var(--ink); outline-offset:-1px}
+.ifm{position:absolute; left:-3px; top:-6px; width:22px; height:22px; border-radius:50%; display:none; color:var(--ink); background:var(--white); border:1.6px solid var(--ink)}
+.ifm.go{display:block; animation:pop .25s}
+.ifm svg{position:absolute; left:3px; top:3px; width:13px; height:13px}
+.ifm.x{border-style:dashed; color:var(--pencil); border-color:var(--pencil)}
+
+/* курсор: сюди стане наступний блок */
+.cur{
+  width:calc(var(--u) * .58); height:calc(var(--u) - 6px);
+  border:2px dashed var(--ink); border-radius:var(--ra);
+  background:rgba(255,254,250,.7); animation:pulse 1s ease-in-out infinite alternate;
+}
+.tip{font:italic 400 14px/1 var(--hand); color:var(--pencil); transform:rotate(-2deg)}
+.gh{
+  width:48px; height:48px; color:var(--pencil); font:normal 400 24px/1 var(--sans);
+  border:1.5px dashed var(--pencil); border-radius:var(--rb);
+}
+
+/* поточний блок: рамка маркером + вказівник ▶ */
+#ring, #bad{position:absolute; z-index:4; pointer-events:none}
+#ring{transition:left .12s, top .12s, width .12s, height .12s}
+#ring svg, #bad .x{position:absolute; left:0; top:0; width:100%; height:100%}
+#ring path{fill:none; stroke:var(--pink); stroke-width:6; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; opacity:.9}
+#ring .ptr{left:-6px; top:50%; width:16px; height:20px; margin-top:-10px}
+#ring .ptr path{fill:var(--ink); stroke:var(--white); stroke-width:3.2; paint-order:stroke; opacity:1}
+/* блок-винуватець: закреслено червоною ручкою, хвиляста лінія, знак «!» */
+#bad{color:var(--red); animation:pop .3s}
+#bad path{stroke-width:3}
+#bad .w{position:absolute; left:-2px; top:100%; width:calc(100% + 4px); height:8px; margin-top:-1px}
+#bad b{left:auto; right:-7px; top:-9px; margin:0; transform:none; box-shadow:0 0 0 2px var(--paper)}
+
+/* ----- лінія відрізу ----- */
+.cut{height:6px; display:flex; align-items:center; margin:0 -3px 2px}
+.cut svg{width:15px; height:12px; flex:0 0 auto; margin-right:4px}
+.cut i{flex:1; height:0; border-top:1.6px dashed var(--ink); opacity:.55}
+
+/* ----- палітра ----- */
+.row{display:grid; grid-gap:6px; margin-bottom:6px}
+.row > *{width:100%; min-width:0; height:var(--u); display:flex; align-items:center; justify-content:center; white-space:nowrap}
+.row .note{border-radius:1px 2px 7px 2px}
+.row > :nth-child(odd){transform:rotate(-1.1deg)}
+.row > :nth-child(even){transform:rotate(1deg)}
+.row .br{height:calc(var(--u) * .56); margin-left:6px}
+.row .off{opacity:.34; box-shadow:none; border:1.6px dashed var(--ink)}
+.row button:disabled{opacity:.34; box-shadow:none; border-style:dashed}
+.row .hot{background:var(--yellow); border-width:2.4px; box-shadow:2px 3.5px 0 rgba(16,29,99,.4)}
+.row .hot .br{animation:pulse .7s ease-in-out infinite alternate}
+.row .new::after{
+  content:"нове!"; position:absolute; top:-10px; right:-3px; padding:1px 5px 2px; z-index:2;
+  font:italic 700 12px/1 var(--hand); color:var(--red); background:var(--paper);
+  border:1.5px solid var(--red); border-radius:var(--rb); transform:rotate(7deg);
+  animation:wig 1.2s ease-in-out 4;
+}
+
+/* ----- дії ----- */
+.act{display:grid; grid-template-columns:34% 1fr; grid-gap:8px; height:calc(var(--u) + 2px)}
+.clear{
+  display:flex; align-items:center; justify-content:center; color:var(--pencil); font-size:calc(var(--fs) * .92);
+  border:1.5px dashed var(--pencil); border-radius:var(--rc);
+  background:var(--paper); transform:rotate(-.6deg);
+}
+.clear svg{width:calc(var(--fs) * 1.4); height:calc(var(--fs) * 1.4); margin-right:6px}
+.start{
+  display:flex; align-items:center; justify-content:center;
+  color:#fff; font:italic 800 calc(var(--u) * .44)/1 var(--sans); letter-spacing:.06em; text-transform:uppercase;
+  background:repeating-linear-gradient(118deg, rgba(255,255,255,.09) 0, rgba(255,255,255,.09) 1.5px, rgba(255,255,255,0) 1.5px, rgba(255,255,255,0) 5px), var(--ink);
+  border-radius:var(--rc);
+  box-shadow:2.5px 3.5px 0 var(--deep);
+  transform:rotate(.5deg);
+}
+.start svg{width:calc(var(--u) * .4); height:calc(var(--u) * .4); margin-right:10px; fill:#fff; stroke:#fff; stroke-width:1.5; stroke-linejoin:round}
+.start.hint{animation:beat .8s ease-in-out infinite alternate}
+[data-state=run] .start{
+  color:var(--ink); background:var(--white); border:2.4px solid var(--ink);
+}
+[data-state=run] .start svg{fill:var(--ink); stroke:var(--ink)}
+[data-state=run] .pal, [data-state=run] .clear, [data-state=run] .fin{opacity:.4; pointer-events:none}
+[data-state=run] .cur, [data-state=run] .gh, [data-state=run] .cnt svg{display:none}
+[data-state=run] .prog{cursor:default}
+[data-state=won] .mw, [data-state=won] .prog, [data-state=won] .cut, [data-state=won] .pal, [data-state=won] .act{visibility:hidden}
+
+/* ----- ×N: кнопки − і + ----- */
+#pop{
+  position:absolute; z-index:15; display:flex; padding:4px;
+  background:var(--white); border:1.8px solid var(--ink);
+  border-radius:var(--rb); box-shadow:2px 3.5px 0 rgba(16,29,99,.34);
+}
+#pop button{
+  width:54px; height:50px; margin:1px; font:normal 700 30px/1 var(--sans); color:var(--ink);
+  border:1.6px solid var(--ink); border-radius:var(--ra); background:var(--yellow);
+}
+#pop button:disabled{opacity:.3; border-style:dashed; background:none}
+
+/* ----- записка вчителя: рівень пройдено ----- */
+#card{position:absolute; left:0; right:0; bottom:0; z-index:20; display:flex; padding:0 9px 8px; padding-bottom:max(8px, env(safe-area-inset-bottom))}
+.sheet{
+  position:relative; flex:1 1 auto; display:flex; flex-direction:column; padding:16px 14px 12px;
+  color:var(--deep); background-color:var(--white);
+  background-image:linear-gradient(rgba(27,46,140,.16) 1px, transparent 1px); background-size:100% 26px; background-position:0 20px;
+  border:1.5px solid rgba(16,29,99,.55); border-radius:2px 5px 3px 6px;
+  box-shadow:3px 4px 0 rgba(16,29,99,.28); transform:rotate(-.5deg);
+  animation:rise .35s cubic-bezier(.2,.9,.3,1.1);
+}
+.sheet::before{top:-8px; left:50%; width:74px; height:17px; margin-left:-37px; transform:rotate(-2deg)}
+.ch{display:flex; align-items:center; justify-content:space-between; margin-top:4px; color:var(--red)}
+.ch b{position:relative; font:italic 700 27px/1 var(--hand); transform:rotate(-4deg); padding-bottom:6px}
+.ch b svg{position:absolute; left:0; bottom:-2px; width:100%; height:7px}
+.cst{display:flex; transform:rotate(3deg)}
+.cst svg{width:38px; height:38px; margin-left:2px; stroke-linejoin:round; stroke-linecap:round}
+.cst .on{animation:pop .4s backwards}
+.cst .on:nth-child(2){animation-delay:.18s; transform:translateY(-4px) rotate(8deg)}
+.cst .on:nth-child(3){animation-delay:.36s}
+.cst .no{stroke-width:1.8; stroke-dasharray:3 2.8}
+.sheet > p{margin-top:auto; padding-top:10px}
+#co:empty{display:none}
+#ct{font:normal 700 17px/1.26 var(--sans)}
+.cw{font:italic 400 14px/1 var(--hand); color:var(--pencil)}
+.cw b{display:inline-block; position:relative; margin-left:6px; font:italic 700 25px/1 var(--hand); color:var(--red); transform:rotate(-2deg)}
+.cw b svg{position:absolute; left:-2px; top:100%; width:calc(100% + 4px); height:7px}
+#co{font:normal 600 14px/1.25 var(--sans); color:var(--ink)}
+.ca{display:grid; grid-template-columns:36% 1fr; grid-gap:8px; margin-top:auto; padding-top:10px}
+.ca button{height:52px}
+.ca .clear{color:var(--ink); border-color:var(--ink); background:var(--white)}
+.ca .start{font-size:21px}
+
+/* ----- підсумкова сторінка ----- */
+#final{
+  position:absolute; left:0; top:0; right:0; bottom:0; z-index:30; overflow-x:hidden; overflow-y:auto;
+  display:flex; flex-direction:column; color:var(--deep);
+  padding:10px 16px; padding:max(10px, env(safe-area-inset-top)) 16px max(10px, env(safe-area-inset-bottom));
+}
+#final > *{flex:0 0 auto; position:relative}
+#final::before{left:auto; right:7px}
+.fk{font:italic 700 16px/1 var(--hand); color:var(--ink)}
+.fk small{float:right; font:italic 400 13px/1.3 var(--hand); color:var(--pencil)}
+.fr{margin:auto; padding:12px 0 6px; text-align:center}
+.fr > span{display:block; font:italic 400 15px/1 var(--hand); color:var(--pencil)}
+.fr b{
+  display:inline-block; position:relative; margin-top:14px; padding:0 .32em .06em;
+  font:italic 700 68px/1.05 var(--hand); font-size:clamp(60px, 21vw, 112px); color:var(--red); transform:rotate(-4deg);
+}
+.fr b svg{position:absolute; left:-3%; top:-14%; width:106%; height:132%; color:var(--red)}
+.fr b path{stroke-width:3.4; stroke-dasharray:1600; stroke-dashoffset:1600; animation:ink 1.1s .25s ease-in forwards}
+.fst{display:flex; align-items:center; justify-content:center; margin-top:12px; font:italic 700 22px/1 var(--hand); color:var(--red)}
+.fst svg{width:28px; height:28px; margin-right:6px}
+.fst small{margin-left:6px; font:italic 400 15px/1 var(--hand); color:var(--pencil)}
+#final h2{padding-top:8px; font:italic 700 17px/1 var(--hand); color:var(--ink)}
+#did{list-style:none; margin-top:6px}
+#did li{position:relative; padding:3px 0 3px 26px; font:normal 600 14.5px/1.25 var(--sans)}
+#did svg{position:absolute; left:0; top:1px; width:20px; height:20px; color:var(--red)}
+#did b{font-weight:800; border-bottom:2px solid var(--red)}
+#bridge{margin:10px 0 12px; font:normal 700 15.5px/1.28 var(--sans)}
+#link{height:54px; font-size:16px; letter-spacing:.02em; text-transform:none; text-align:center; padding:0 10px}
+.fa{display:grid; grid-auto-flow:column; grid-auto-columns:1fr; grid-gap:8px; margin-top:10px}
+.fa button{height:48px; color:var(--ink); border-color:var(--ink)}
+
+/* ----- телефон боком ----- */
+#rot{
+  display:none; position:fixed; left:0; top:0; right:0; bottom:0; z-index:99;
+  align-items:center; justify-content:center; text-align:center; padding:20px;
+  background:var(--paper); font:italic 700 22px/1.2 var(--hand); color:var(--ink);
+}
+#rot svg{width:56px; height:56px; margin-right:14px; transform:rotate(90deg); color:var(--ink)}
+@media (orientation:landscape) and (max-height:430px){#rot{display:flex}}
+
+@keyframes pulse{from{opacity:.4} to{opacity:1}}
+@keyframes blink{0%,100%{transform:none} 25%{transform:translateX(-4px) rotate(-3deg)} 75%{transform:translateX(4px) rotate(3deg)}}
+@keyframes nudge{0%,100%{transform:none} 30%{transform:translateX(-5px)} 65%{transform:translateX(4px)}}
+@keyframes bump{
+  0%,100%{transform:none}
+  30%{transform:translate(calc(var(--bx) * 30%), calc(var(--by) * 30%))}
+  48%{transform:translate(calc(var(--bx) * 6%), calc(var(--by) * 6%)) rotate(-9deg)}
+  66%{transform:rotate(8deg)} 84%{transform:rotate(-5deg)}
+}
+@keyframes grab{0%{transform:none} 35%{transform:translateY(12%) scale(1.06,.9)} 70%{transform:translateY(-4%) rotate(-6deg)} 100%{transform:rotate(13deg) translateY(5%)}}
+@keyframes deny{0%,100%{transform:none} 20%,60%{transform:rotate(-10deg)} 40%,80%{transform:rotate(10deg)}}
+@keyframes hop{0%,100%{transform:none} 40%{transform:translateY(-22%) scale(.96,1.06)} 70%{transform:translateY(0) scale(1.06,.94)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pop{from{transform:scale(.3); opacity:0} 70%{transform:scale(1.2)}}
+@keyframes stamp{0%{opacity:0; transform:scale(2.2) rotate(-14deg)} 30%,75%{opacity:1; transform:rotate(-6deg)} 100%{opacity:0; transform:rotate(-6deg)}}
+@keyframes flip{from{opacity:0; transform:translateX(40px) rotate(3deg)}}
+@keyframes out{to{opacity:0; transform:translateX(-40px) rotate(-3deg)}}
+@keyframes rise{from{opacity:0; transform:translateY(40px) rotate(2deg)}}
+@keyframes wig{0%,100%{transform:rotate(7deg)} 50%{transform:rotate(-5deg) scale(1.18)}}
+@keyframes beat{to{box-shadow:2.5px 3.5px 0 var(--deep), 0 0 0 5px rgba(255,74,156,.75)}}
+@keyframes ink{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.01s !important; animation-iteration-count:1 !important}
+  #robot{transition-duration:.06s !important}
+  .cur, .ticks .now, .hot .br{animation:none !important}
+  #ring{transition:none}
+}
+</style>
+</head>
+<body data-screen="game" data-level="1" data-state="edit">
+
+<svg class="defs" aria-hidden="true">
+  <defs>
+    <symbol id="bot" viewBox="0 0 40 40">
+      <path class="pen" d="M20.2 8.6C20 6.9 20.7 5.6 20.4 4.3"/>
+      <circle class="pen inkf" cx="20.5" cy="3" r="1.6"/>
+      <path class="pen pf" d="M8.8 12.5C7.3 12.3 6 12.7 5.5 13.2C5.3 15 5.5 16.6 5.9 17.7C6.9 18 7.9 17.9 8.9 17.5"/>
+      <path class="pen pf" d="M31.3 12.3C32.8 12.1 34.1 12.5 34.6 13C34.8 14.8 34.6 16.5 34.2 17.6C33.2 17.9 32.2 17.8 31.2 17.4"/>
+      <path class="pen fat pf" d="M9.2 9.4C12.6 8.3 27 8 30.9 9C31.9 12 31.8 18.4 31 21.3C27 22.3 13 22.4 9 21.5C8 18.6 8.1 12.6 9.2 9.4Z"/>
+      <circle class="inkf" cx="15.6" cy="14.3" r="2.1"/>
+      <circle class="inkf" cx="25" cy="14.1" r="2.1"/>
+      <path class="pen" d="M16 18.6C18.5 19.6 21.8 19.6 24.3 18.4"/>
+      <path class="pen" d="M11.6 26C8.8 26.3 6.7 28.2 6.2 31"/>
+      <path class="pen" d="M28.6 26C31.4 26.4 33.5 28 34 30.7"/>
+      <circle class="pen pf" cx="6" cy="32.4" r="1.6"/>
+      <circle class="pen pf" cx="34.2" cy="32.2" r="1.6"/>
+      <path class="pen" d="M15.6 34L15.4 37.2M12.6 37.8C14.5 37.2 16.8 37.2 18.7 37.7M24.6 34L24.8 37.2M21.9 37.7C23.8 37.2 26.1 37.2 28 37.8"/>
+      <path class="pen fat pf" d="M11.8 23.8C15 23.2 25.4 23.2 28.4 23.9C29 26.6 28.8 31.6 28.2 34C25 34.7 15 34.6 11.9 33.9C11.2 31 11.2 26.6 11.8 23.8Z"/>
+      <path class="pen thin" d="M15.4 27.2L24.8 27M15.5 30.6L21.4 30.5"/>
+      <circle class="inkf" cx="24.4" cy="30.5" r=".9"/>
+    </symbol>
+    <symbol id="bat" viewBox="0 0 40 40">
+      <path class="pen inkf" d="M16 9.6L16.3 5.8C18.5 5.3 21.6 5.3 23.8 5.9L24 9.6Z"/>
+      <path class="pen gf" d="M11.6 9.8C15.5 9.1 24.6 9.2 28.4 9.9C29.1 15.5 29 29.5 28.3 35.4C24.4 36.1 15.6 36 11.6 35.3C10.9 29.5 10.8 15.5 11.6 9.8Z"/>
+      <path class="inkf" stroke-width=".6" stroke-linejoin="round" d="M22.4 13.2L15.2 23.6L19.5 23.3L17.4 32.4L24.9 21.4L20.5 21.7Z"/>
+    </symbol>
+    <symbol id="flag" viewBox="0 0 40 40">
+      <path class="pen fat" d="M10.4 36C10.8 26 10.6 14 11 4.6"/>
+      <path class="pen gf" d="M11.2 5.2C18 7.6 26 5.4 33.6 8.8C30.2 12 30 15.4 33.2 19.6C26 17.2 18.4 19.6 11.2 17.8Z"/>
+      <path class="pen" d="M5.6 36.4C8.6 35.6 12.6 35.7 15.6 36.3"/>
+    </symbol>
+    <symbol id="flagL" viewBox="0 0 40 40">
+      <path class="pen" d="M10.4 36C10.8 26 10.6 14 11 4.6"/>
+      <path class="pen thin dash" d="M11.2 5.6C17 7.4 23.4 6 29.6 8.6C26.8 11.2 26.6 13.6 29.2 17C23.4 15.2 17.2 17 11.2 15.6"/>
+      <path class="pen" d="M5.6 36.4C8.6 35.6 12.6 35.7 15.6 36.3"/>
+      <path class="pen fat" d="M22.8 24.2C22.3 19.2 24.4 17.2 27 17.2C29.8 17.2 31.8 19.4 31.3 24.2"/>
+      <path class="pen pf" d="M19.4 24.3C23 23.7 31 23.7 34.6 24.4C35.2 28 35.1 33.2 34.5 36.2C31 36.9 23 36.8 19.5 36.2C18.8 33.2 18.8 27.6 19.4 24.3Z"/>
+      <circle class="inkf" cx="27" cy="28.9" r="1.5"/>
+      <path class="pen" d="M27 29.4L27.1 32.8"/>
+    </symbol>
+    <g id="hA">
+      <rect class="wash" width="20" height="20"/>
+      <path class="hatch" d="M1.1 4.2L4.3 .9M.9 8.4L8.7 1.2M1.2 12.9L12.8 .8M.8 17.8L17.3 1.3M4.1 19.1L19.2 3.8M8.3 18.8L18.9 8.7M13.2 19.2L19.1 12.8M16.8 19L19 17.1"/>
+    </g>
+    <g id="hB">
+      <rect class="wash" width="20" height="20"/>
+      <path class="hatch" d="M.8 5.3L5.6 1M1.3 9.9L10 .9M.9 14.6L14.4 1.3M1.6 18.6L18.6 1M5.8 18.9L19 5.6M10.2 19.2L19.2 10.1M14.6 18.8L18.8 14.6"/>
+    </g>
+    <symbol id="arrow" viewBox="0 0 24 24">
+      <path class="pen" style="stroke-width:3" d="M3.6 12.5C8.6 11.6 14 12.7 19.8 12M13.8 6.2C16.2 8.6 18.4 10.6 20.4 12C18.2 13.7 16.2 15.6 14.4 18.2"/>
+    </symbol>
+    <path id="brace" class="pen" d="M8.6 2C3.4 3 5.6 13 5.3 30C5.1 42 4.6 47.4 1.4 50C4.6 52.6 5.1 58 5.3 70C5.6 87 3.4 97 8.6 98"/>
+    <symbol id="star" viewBox="0 0 24 24">
+      <path d="M12.1 2.4L14.9 8.7L21.7 9.3L16.5 13.9L18.1 20.9L12 17.3L5.8 20.6L7.6 13.8L2.4 9.6L9.3 9Z"/>
+    </symbol>
+    <symbol id="loop" viewBox="0 0 24 24">
+      <path class="pen" d="M18 8.6C15.8 5.2 11 4.4 7.8 6.8C4.4 9.4 4.2 14.6 7.2 17.4C10.2 20.2 15 19.8 17.8 16.4M18.6 3.4L18.2 8.8L13 8.2"/>
+    </symbol>
+    <symbol id="tick" viewBox="0 0 24 24">
+      <path class="pen fat" d="M4.4 13.4C6.8 15.4 8.6 17.6 9.8 20.2C12.6 13 16.4 7.6 21.2 3.4"/>
+    </symbol>
+    <symbol id="cross" viewBox="0 0 24 24">
+      <path class="pen fat" d="M5 5.2C10 10 15 15 19.6 19.8M19.2 4.6C14 10 9.4 14.8 5 19.6"/>
+    </symbol>
+    <symbol id="play" viewBox="0 0 24 24">
+      <path d="M6.6 4.4C11 6.8 16 9.6 19.8 12C16 14.6 11 17.4 6.4 19.8C6 14.6 6.1 9.6 6.6 4.4Z"/>
+    </symbol>
+    <symbol id="stop" viewBox="0 0 24 24">
+      <path d="M5.4 5.2C9.8 4.7 14.6 4.8 18.8 5.3C19.3 9.6 19.2 14.6 18.7 18.8C14.4 19.3 9.6 19.2 5.3 18.7C4.8 14.4 4.9 9.6 5.4 5.2Z"/>
+    </symbol>
+    <symbol id="uline" viewBox="0 0 100 7" preserveAspectRatio="none">
+      <path class="pen thin" d="M1 2.4C30 1 66 3.4 99 1.6M4 5.6C36 4.4 70 6.2 96 4.8"/>
+    </symbol>
+    <symbol id="wave" viewBox="0 0 100 8" preserveAspectRatio="none">
+      <path class="pen" d="M1 4C5 0 9 0 13 4S21 8 25 4 33 0 37 4 45 8 49 4 57 0 61 4 69 8 73 4 81 0 85 4 93 8 99 3"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="app" id="app">
+  <main class="page">
+    <header class="head">
+      <h1 class="title"><small id="lvl"></small><span id="name"></span><svg aria-hidden="true"><use href="#uline"/></svg></h1>
+      <div class="memw" id="memw"><span>пам’ять</span><b id="mem">0 / 6</b><i class="bar" id="bar"></i></div>
+      <div class="stars" id="stars" role="img"></div>
+      <div class="ticks" id="ticks" role="img" hidden></div>
+      <button class="fin" id="fin" data-act="finish" hidden><span>Завершити</span></button>
+    </header>
+
+    <div class="board" id="board">
+      <p id="cap" aria-hidden="true"></p>
+      <div id="field">
+        <div id="fg"></div>
+        <div id="robot"><svg aria-hidden="true"><use href="#bot"/></svg></div>
+        <div id="tally" hidden><svg aria-hidden="true"><use href="#bat"/></svg><b></b></div>
+        <span class="ann" id="a1" aria-hidden="true">старт<svg viewBox="0 0 16 16"><path class="pen thin" d="M4 1.6C3 6 4.6 10 8.4 13.4M8.8 8.6L8.6 13.6L3.8 12.8"/></svg></span>
+        <span class="ann" id="a2" aria-hidden="true">фініш<svg viewBox="0 0 16 16"><path class="pen thin" d="M3 14C7.6 13.6 10.8 10 11.6 3M7.4 6.4L11.7 2.6L14.4 7.4"/></svg></span>
+        <b id="x2" aria-hidden="true" hidden>×2</b>
+        <svg id="okm" aria-hidden="true"><use href="#tick"/></svg>
+      </div>
+    </div>
+
+    <div class="mw">
+      <p class="msg" id="msg" aria-live="polite"></p>
+      <p class="msg" id="mm" aria-hidden="true"></p>
+    </div>
+
+    <section class="prog" id="prog" aria-label="Програма робота">
+      <div id="pl"></div>
+      <div id="ring" hidden>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M3.5 13C30 5 70 4 96.5 8C98.5 35 98 66 95.5 92.5C70 97 30 98 4.5 93.5C2 66 2 35 5.5 5"/></svg>
+        <svg class="ptr" viewBox="0 0 14 18"><path d="M1.8 1.9C5.6 4 9.6 6.6 12.4 9C9.6 11.6 5.6 14.2 1.6 16.3C1.2 11.6 1.3 6.6 1.8 1.9Z"/></svg>
+      </div>
+      <div id="bad" hidden>
+        <svg class="x" viewBox="0 0 100 100" preserveAspectRatio="none"><path class="pen" d="M7 13C36 38 66 63 94 89M92 10C63 37 35 64 8 91"/></svg>
+        <svg class="w"><use href="#wave"/></svg>
+        <b>!</b>
+      </div>
+    </section>
+
+    <div class="cut" aria-hidden="true">
+      <svg viewBox="0 0 20 16"><path class="pen thin" d="M6.4 5.6L18.6 12.4M6.4 10.4L18.6 3.6"/><circle class="pen thin" cx="4" cy="4.2" r="2.7"/><circle class="pen thin" cx="4" cy="11.8" r="2.7"/></svg>
+      <i></i>
+    </div>
+
+    <section class="pal" id="pal" aria-label="Блоки"></section>
+
+    <div class="act">
+      <button class="clear" data-act="clear">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="pen thin" d="M3.6 14.6L10 5.8L20.6 7.6L14.6 16.6ZM3.6 14.6L4 18.2L14.8 20.2L14.6 16.6M14.8 20.2L20.8 11.2L20.6 7.6M7.4 10L17.8 11.8"/></svg>Очистити
+      </button>
+      <button class="start" id="go" data-act="run"></button>
+    </div>
+  </main>
+
+  <div id="pop" hidden>
+    <button data-act="dec" aria-label="менше повторень">−</button>
+    <button data-act="inc" aria-label="більше повторень">+</button>
+  </div>
+
+  <div id="card" role="dialog" aria-label="Рівень пройдено" hidden>
+    <div class="sheet">
+      <div class="ch"><b>Зараховано!<svg aria-hidden="true"><use href="#uline"/></svg></b><div class="cst" id="cst" role="img"></div></div>
+      <p id="ct"></p>
+      <p class="cw"><span id="cl"></span><b><span id="cw"></span><svg aria-hidden="true"><use href="#wave"/></svg></b></p>
+      <p id="co"></p>
+      <div class="ca">
+        <button class="clear" data-act="again">Ще раз</button>
+        <button class="start" data-act="next">Далі →</button>
+      </div>
+    </div>
+  </div>
+
+  <section id="final" hidden>
+    <p class="fk">Запрограмуй робота<small>підсумок</small></p>
+    <div class="fr">
+      <span>твоє звання</span>
+      <b><span id="rank"></span><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="pen" d="M30 12C9 20 1 40 5 60C11 90 46 98 70 93C97 87 101 56 95 34C88 10 58 2 33 7C21 9 12 15 7 24"/></svg></b>
+      <div class="fst" id="fst"></div>
+    </div>
+    <h2>Що ти щойно робив</h2>
+    <ul id="did"></ul>
+    <p id="bridge"></p>
+    <a class="start" id="link" target="_blank" rel="noopener"></a>
+    <div class="fa">
+      <button class="clear" id="back" data-act="back"></button>
+      <button class="clear" data-act="replay">Пройти ще раз</button>
+    </div>
+  </section>
+
+  <div id="rot"><svg aria-hidden="true" viewBox="0 0 24 24"><path class="pen" d="M7 2.6C10.4 2.2 13.8 2.3 17 2.7C17.6 8.6 17.5 15.6 16.9 21.4C13.6 21.8 10.4 21.7 7.1 21.3C6.5 15.4 6.5 8.4 7 2.6ZM10.6 18.6L13.4 18.5"/></svg>Поверни телефон вертикально</div>
+</div>
+
+<script id="engine">
+var RQ = (function () {
+  'use strict';
+
+  var DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  var HIDDEN_RUN = 'А тепер твоя програма в кімнатах, яких ти не бачив…';
+
+  function c(t) { return { t: t }; }
+  function rep(n, body) { return { t: 'repeat', n: n, body: body }; }
+  function iff(body) { return { t: 'if', body: body }; }
+
+  var ARROWS = ['up', 'down', 'left', 'right'];
+
+  var LEVELS = [
+    {
+      id: 1, name: 'Перший запуск', concept: 'послідовність',
+      map: ['R..', '##.', '##F'],
+      blocks: ARROWS, limit: 6,
+      ref: [c('right'), c('right'), c('down'), c('down')],
+      prefill: null, hidden: [],
+      text: {
+        before: 'Робот не вміє думати. Він робить рівно те, що ти написав. Склади програму і тисни Старт',
+        after: 'Це була твоя перша програма',
+        hiddenRun: ''
+      }
+    },
+    {
+      id: 2, name: 'Знайди баг', concept: 'налагодження',
+      map: ['R.#', '#..', '##F'],
+      blocks: ARROWS, limit: 6,
+      ref: [c('right'), c('down'), c('right'), c('down')],
+      prefill: [c('right'), c('down'), c('down'), c('down')], hidden: [],
+      text: {
+        before: 'Цю програму написав хтось до тебе. Вона не працює. Запусти і подивись, де саме',
+        after: 'Ти щойно знайшов і виправив баг. Програмісти роблять це щодня',
+        hiddenRun: ''
+      }
+    },
+    {
+      id: 3, name: "Мало пам'яті", concept: 'цикл',
+      map: ['R.....F'],
+      blocks: ARROWS.concat('repeat'), limit: 3,
+      ref: [rep(6, [c('right')])],
+      prefill: null, hidden: [],
+      text: {
+        before: "Пам'яті в робота лише на 3 блоки, а кроків шість. З'явився новий блок",
+        after: "Це цикл. Комп'ютер не втомлюється повторювати",
+        hiddenRun: ''
+      }
+    },
+    {
+      id: 4, name: 'Сходи', concept: 'патерн у циклі',
+      map: ['R.###', '#..##', '##..#', '###..', '####F'],
+      blocks: ARROWS.concat('repeat'), limit: 4,
+      ref: [rep(4, [c('right'), c('down')])],
+      prefill: null, hidden: [],
+      text: {
+        before: 'Знайди, що тут повторюється',
+        after: 'Побачити закономірність — половина роботи програміста',
+        hiddenRun: ''
+      }
+    },
+    {
+      id: 5, name: 'Якщо', concept: 'умова',
+      map: ['R.B.BB.F'],
+      blocks: ARROWS.concat('repeat', 'take', 'if'), limit: 5,
+      ref: [rep(7, [c('right'), iff([c('take')])])],
+      prefill: null,
+      hidden: [['RB.B..BF'], ['R.BBBB.F'], ['R......F']],
+      text: {
+        before: 'Збери всі батарейки, інакше прапорець не відкриється. Обережно: якщо робот хапає порожнечу, він зависає',
+        after: 'Ти не знав, де лежать батарейки, а програма впоралась. Для цього й потрібні умови',
+        hiddenRun: HIDDEN_RUN
+      }
+    },
+    {
+      id: 6, name: 'Бос', concept: 'усе разом',
+      map: ['RB###', '#..##', '##B.#', '###.B', '####F'],
+      blocks: ARROWS.concat('repeat', 'take', 'if'), limit: 7,
+      ref: [rep(4, [c('right'), iff([c('take')]), c('down'), iff([c('take')])])],
+      prefill: null,
+      hidden: [
+        ['R.###', '#BB##', '##..#', '###B.', '####F'],
+        ['R.###', '#..##', '##.B#', '###..', '####F']
+      ],
+      text: {
+        before: 'Останній рівень. Тут знадобиться все, що ти вже вмієш',
+        after: 'Твою програму перевірили тестувальники. Вона пройшла',
+        hiddenRun: HIDDEN_RUN
+      }
+    }
+  ];
+
+  function cost(program) {
+    var total = 0;
+    for (var i = 0; i < program.length; i++) {
+      total += 1 + (program[i].body ? cost(program[i].body) : 0);
+    }
+    return total;
+  }
+
+  function clone(program) {
+    return program.map(function (node) {
+      var copy = { t: node.t };
+      if (node.n !== undefined) copy.n = node.n;
+      if (node.body) copy.body = clone(node.body);
+      return copy;
+    });
+  }
+
+  function parseMap(rows) {
+    var map = { w: rows[0].length, h: rows.length, walls: [], start: null, flag: null, batteries: [] };
+    for (var y = 0; y < rows.length; y++) {
+      var line = [];
+      for (var x = 0; x < rows[y].length; x++) {
+        var ch = rows[y].charAt(x);
+        line.push(ch === '#');
+        if (ch === 'R') map.start = { x: x, y: y };
+        else if (ch === 'F') map.flag = { x: x, y: y };
+        else if (ch === 'B') map.batteries.push({ x: x, y: y });
+      }
+      map.walls.push(line);
+    }
+    return map;
+  }
+
+  function validate(program, level) {
+    var bad = null;
+    // ctx is the type of the enclosing block: '' at the top level
+    function walk(nodes, path, ctx) {
+      for (var i = 0; i < nodes.length && !bad; i++) {
+        var node = nodes[i], t = node.t, p = path.concat(i);
+        var nest = t === 'repeat' || t === 'if';
+        if (level.blocks.indexOf(t) < 0) bad = { ok: false, code: 'block', path: p };
+        else if (nest && (ctx === 'if' || (ctx === 'repeat' && t === 'repeat'))) bad = { ok: false, code: 'nesting', path: p };
+        else if (t === 'repeat' && !(Number.isInteger(node.n) && node.n >= 2 && node.n <= 9)) bad = { ok: false, code: 'count', path: p };
+        else if (nest) walk(node.body || [], p, t);
+      }
+    }
+    walk(program, [], '');
+    if (bad) return bad;
+    if (cost(program) > level.limit) return { ok: false, code: 'limit', path: null };
+    return { ok: true };
+  }
+
+  function run(program, rows) {
+    var map = parseMap(rows);
+    var x = map.start.x, y = map.start.y, left = map.batteries.length;
+    var bat = [], steps = [], status = null, failPath = null;
+    map.batteries.forEach(function (b) { bat[b.y * map.w + b.x] = true; });
+
+    function step(path, kind, extra) {
+      var s = { path: path, kind: kind, x: x, y: y, left: left };
+      for (var k in extra) s[k] = extra[k];
+      steps.push(s);
+    }
+
+    // returns false when execution must stop (win or failure)
+    function exec(nodes, base) {
+      for (var i = 0; i < nodes.length; i++) {
+        var node = nodes[i], path = base.concat(i), d = DIRS[node.t];
+        if (d) {
+          var nx = x + d[0], ny = y + d[1];
+          if (nx < 0 || ny < 0 || nx >= map.w || ny >= map.h || map.walls[ny][nx]) {
+            step(path, 'bump', { dir: node.t });
+            status = 'wall';
+            failPath = path;
+            return false;
+          }
+          x = nx;
+          y = ny;
+          step(path, 'move', { dir: node.t });
+          if (!left && x === map.flag.x && y === map.flag.y) {
+            status = 'win';
+            return false;
+          }
+        } else if (node.t === 'take') {
+          if (!bat[y * map.w + x]) {
+            step(path, 'takefail');
+            status = 'take';
+            failPath = path;
+            return false;
+          }
+          bat[y * map.w + x] = false;
+          left--;
+          step(path, 'take');
+        } else if (node.t === 'if') {
+          var ok = !!bat[y * map.w + x];
+          step(path, 'if', { ok: ok });
+          if (ok && !exec(node.body || [], path)) return false;
+        } else if (node.t === 'repeat') {
+          for (var iter = 1; iter <= node.n; iter++) {
+            step(path, 'loop', { iter: iter, of: node.n });
+            if (!exec(node.body || [], path)) return false;
+          }
+        }
+      }
+      return true;
+    }
+
+    exec(program, []);
+    if (!status) status = x === map.flag.x && y === map.flag.y ? 'locked' : 'end';
+    return { status: status, steps: steps, failPath: failPath, final: { x: x, y: y, left: left } };
+  }
+
+  function judge(program, level) {
+    var res = { valid: validate(program, level), visible: null, hidden: [], hiddenFailIndex: -1, passed: false };
+    if (!res.valid.ok) return res;
+    res.visible = run(program, level.map);
+    if (res.visible.status !== 'win') return res;
+    for (var i = 0; i < level.hidden.length; i++) {
+      res.hidden.push(run(program, level.hidden[i]));
+      if (res.hidden[i].status !== 'win' && res.hiddenFailIndex < 0) res.hiddenFailIndex = i;
+    }
+    res.passed = res.hiddenFailIndex < 0;
+    return res;
+  }
+
+  function stars(r) {
+    if (!r.passed) return 0;
+    return 1 + (r.cost <= r.refCost ? 1 : 0) + (r.hasHidden && r.hiddenFirstTry ? 1 : 0);
+  }
+
+  function maxStars(level) { return level.hidden.length ? 3 : 2; }
+
+  function rank(levelsPassed) {
+    if (levelsPassed >= 6) return 'Senior';
+    if (levelsPassed >= 5) return 'Middle';
+    if (levelsPassed >= 3) return 'Junior';
+    if (levelsPassed >= 1) return 'Стажер';
+    return '';
+  }
+
+  // ---- program editor: a pure cursor model -------------------------------
+  // state = { program, cursor: { path: [indices of the enclosing containers], index } }
+  // Every function returns a new state and never mutates its argument.
+
+  function isBox(t) { return t === 'repeat' || t === 'if'; }
+
+  function bodyAt(program, path) {
+    var body = program;
+    for (var i = 0; body && i < path.length; i++) body = body[path[i]] && body[path[i]].body;
+    return body || null;
+  }
+
+  function nodeAt(program, path) {
+    var body = path.length ? bodyAt(program, path.slice(0, -1)) : null;
+    return (body && body[path[path.length - 1]]) || null;
+  }
+
+  function at(program, path, index) { return { program: program, cursor: { path: path, index: index } }; }
+
+  function load(program) {
+    var copy = clone(program || []);
+    return at(copy, [], copy.length);
+  }
+
+  function clear() { return at([], [], 0); }
+
+  function toEnd(state) { return at(state.program, [], state.program.length); }
+
+  function close(state) {
+    var path = state.cursor.path;
+    return path.length ? at(state.program, path.slice(0, -1), path[path.length - 1] + 1) : state;
+  }
+
+  // moves the cursor to the end of the container at `path`
+  function enter(state, path) {
+    var node = nodeAt(state.program, path);
+    return node && node.body ? at(state.program, path.slice(), node.body.length) : state;
+  }
+
+  // '' when `type` may be inserted at the cursor, otherwise 'block' | 'nesting' | 'limit'
+  function check(state, type, level) {
+    if (level.blocks.indexOf(type) < 0) return 'block';
+    var body = state.program, path = state.cursor.path;
+    for (var i = 0; i < path.length; i++) {
+      var node = body[path[i]];
+      if (isBox(type) && (node.t === 'if' || type === 'repeat')) return 'nesting';
+      body = node.body;
+    }
+    return cost(state.program) + 1 > level.limit ? 'limit' : '';
+  }
+
+  function insert(state, type, level) {
+    var code = check(state, type, level);
+    if (code) return { ok: false, code: code, state: state };
+    var program = clone(state.program), cur = state.cursor, node = { t: type };
+    if (type === 'repeat') node.n = 2;
+    if (isBox(type)) node.body = [];
+    bodyAt(program, cur.path).splice(cur.index, 0, node);
+    return {
+      ok: true, code: '',
+      state: isBox(type) ? at(program, cur.path.concat(cur.index), 0) : at(program, cur.path.slice(), cur.index + 1)
+    };
+  }
+
+  function remove(state, path) {
+    if (!nodeAt(state.program, path)) return state;
+    var program = clone(state.program), parent = path.slice(0, -1), i = path[path.length - 1];
+    bodyAt(program, parent).splice(i, 1);
+    return at(program, parent, i);
+  }
+
+  function setCount(state, path, n) {
+    var old = nodeAt(state.program, path);
+    if (!old || old.t !== 'repeat') return state;
+    var program = clone(state.program);
+    nodeAt(program, path).n = Math.max(2, Math.min(9, Math.round(n) || 2));
+    return at(program, state.cursor.path.slice(), state.cursor.index);
+  }
+
+  var ed = {
+    load: load, clear: clear, insert: insert, remove: remove, close: close, toEnd: toEnd,
+    setCount: setCount, check: check, enter: enter, nodeAt: nodeAt
+  };
+
+  return {
+    LEVELS: LEVELS, cost: cost, clone: clone, parseMap: parseMap, validate: validate,
+    run: run, judge: judge, stars: stars, maxStars: maxStars, rank: rank, ed: ed
+  };
+})();
+</script>
+<script id="app">
+/* «Запрограмуй робота» — інтерфейс гри. Рушій RQ (скрипт вище) про сторінку не знає.
+
+   CONFIG: linkUrl — куди веде кнопка на підсумковій сторінці ('' — кнопки нема); linkLabel — її напис;
+   bridge — речення про коледж; levels — скільки рівнів увімкнено (4 — гра закінчується після четвертого);
+   stepMs — тривалість кроку робота; demoMinutes — таймер ведучого; publicUrl — адреса гри для QR
+   ('' — взяти з адресного рядка); storageKey — ключ у localStorage.
+
+   Гачки для тестів і наступних етапів (не перейменовувати):
+     body    data-screen="game|final"  data-level="1..6"  data-state="edit|run|fail|won"
+             data-exam="N" — іде контрольна в кімнаті N
+     блоки   палітра [data-add="up|down|left|right|repeat|take|if"]
+             у програмі [data-path="0.1.0"][data-t="тип"] — натиск прибирає блок (у «повторити» та «якщо»
+             це заголовок; увесь стікер — [data-box="шлях"]); курсор [data-cursor]; число ×N [data-count="шлях"]
+     дії     [data-act="run|clear|close|toend|dec|inc|next|again|finish|back|replay"]
+     поле    .cell[data-x][data-y][data-c="wall|bat|flag|"]   #robot[data-x][data-y]
+     інше    #msg (aria-live)  #mem («3 / 5»)  #card  #final  #link
+
+   Шви для режиму ведучого — APP.go(i[, program]) відкриває рівень i (від 0); APP.load(program) кладе
+   програму в редактор; APP.run() / APP.stop(); APP.finish() — підсумок; APP.fit() — перерахувати
+   розміри; APP.state() → { level, state, program, best, passed }. */
+var CONFIG = {
+  linkUrl: 'https://kibit.edu.ua/koledzh/kompiuterna-inzheneriia/',
+  linkLabel: 'Дізнатися про спеціальність',
+  bridge: 'Цього вчать на спеціальності «Комп\'ютерна інженерія» в коледжі КІБІТ.',
+  levels: 6,
+  stepMs: 350,
+  demoMinutes: 6,
+  publicUrl: '',
+  storageKey: 'robot-quest'
+};
+
+var APP = (function () {
+  'use strict';
+
+  var E = RQ.ed, LV = RQ.LEVELS, D = document, W = window, root = D.documentElement, body = D.body;
+  function $(id) { return D.getElementById(id); }
+  var app = $('app'), board = $('board'), field = $('field'), fg = $('fg'), robot = $('robot'), tally = $('tally'),
+    msg = $('msg'), mm = $('mm'), prog = $('prog'), pl = $('pl'), ring = $('ring'), bad = $('bad'),
+    pal = $('pal'), pop = $('pop'), card = $('card'), btn = $('go');
+
+  var N = Math.max(1, Math.min(LV.length, CONFIG.levels | 0 || LV.length));
+  var DIR = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  var NAME = { up: 'крок угору', down: 'крок униз', left: 'крок ліворуч', right: 'крок праворуч', take: 'взяти батарейку', repeat: 'повторити', 'if': 'якщо тут батарейка' };
+  var T = {
+    wall: 'Бум. Стіна виявилась міцнішою',
+    off: 'Стоп! Далі поля зошита закінчуються',
+    take: 'Робот схопив порожнечу і завис. Батарейки тут нема',
+    end: 'Програма закінчилась, а до прапорця ще йти',
+    locked: 'Прапорець замкнений: ще лишились батарейки',
+    empty: 'Програма порожня. Додай хоч одну команду',
+    limit: 'Пам\'ять закінчилась',
+    room: 'У цій кімнаті програма зламалась. Виправ її — вона має працювати всюди',
+    nest: 'Сюди цей блок не можна. Спершу натисни «закрити»'
+  };
+
+  // lvl: індекс рівня; best: найкращі зірки; hf: чи пройдено приховані кімнати з першої спроби
+  var S = {
+    lvl: 0, best: [], hf: {}, tag: '', fin: 0, card: 0,
+    ed: E.load([]), state: 'edit', room: 0, ticks: [], map: null, mark: null, at: null,
+    pop: null, fast: false, fresh: {}, ran: {}
+  };
+  var lv = LV[0], timer = 0, runId = 0, popAt = 0, fitKey = '', raf = 0;
+
+  // ---------------------------------------------------------------- сховище
+
+  function store() {
+    try {
+      localStorage.setItem(CONFIG.storageKey, JSON.stringify({
+        v: 1, l: S.lvl, b: S.best, h: S.hf, t: S.tag, f: S.fin, c: S.card, p: S.ed.program
+      }));
+    } catch (e) { /* приватний режим: граємо без збереження */ }
+  }
+
+  function tagOf(v) { return typeof v === 'string' ? v.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 16) : ''; }
+
+  // повертає збережену програму поточного рівня або null
+  function restore() {
+    var d = null, i, p = null;
+    try { d = JSON.parse(localStorage.getItem(CONFIG.storageKey)); } catch (e) { d = null; }
+    if (!d || typeof d !== 'object' || d.v !== 1) d = {};
+    S.tag = tagOf(d.t);
+    if (!(d.l === (d.l | 0) && d.l >= 0 && d.l < N)) d = {};
+    S.lvl = d.l || 0;
+    for (i = 0; i < N; i++) S.best[i] = d.b && d.b[i] >= 1 ? Math.min(d.b[i] | 0, RQ.maxStars(LV[i])) : 0;
+    for (i = 0; i < N; i++) if (d.h && typeof d.h[LV[i].id] === 'boolean') S.hf[LV[i].id] = d.h[LV[i].id];
+    S.fin = d.f ? 1 : 0;
+    S.card = d.c && S.best[S.lvl] ? 1 : 0;
+    try { if (Array.isArray(d.p) && RQ.validate(d.p, LV[S.lvl]).ok) p = d.p; } catch (e) { p = null; }
+    try { i = tagOf(new URLSearchParams(location.search).get('s') || ''); } catch (e) { i = ''; }
+    if (i) S.tag = i;
+    return p;
+  }
+
+  // ---------------------------------------------------------------- дрібниці
+
+  function use(id, cls) { return '<svg class="' + cls + '" aria-hidden="true"><use href="#' + id + '"/></svg>'; }
+  var BR = '<i class="br"><svg viewBox="0 0 10 100" preserveAspectRatio="none"><use href="#brace"/></svg></i>';
+  var BRR = BR.replace('"br"', '"br r"');
+  var CHEV = '<svg viewBox="0 0 9 22"><path class="pen" d="M1.4 8L4.6 3L7.8 7.8M1.4 14L4.6 19L7.8 14.2"/></svg>';
+
+  function face(t) {
+    return DIR[t] ? use('arrow', 'arr ' + t) : t === 'take' ? 'взяти' : t === 'if' ? 'якщо' + use('bat', 'ico') : use('loop', 'ico') + 'повторити';
+  }
+  function starsHtml(n, max) {
+    for (var h = '', i = 0; i < max; i++) h += use('star', i < n ? 'on' : 'no');
+    return h;
+  }
+  function q(sel) { return pl.querySelector(sel); }
+  function toPath(s) { return s === '' ? [] : s.split('.').map(Number); }
+  function r1(v) { return Math.round(v * 10) / 10; }
+  function css(name, v) { root.style.setProperty(name, v); }
+  function passed() { return S.best.filter(function (b) { return b > 0; }).length; }
+
+  function say(text, kind) {
+    msg.className = 'msg';
+    msg.textContent = text;
+    if (kind) { void msg.offsetWidth; msg.className = 'msg ' + kind; }
+  }
+
+  function setState(s) {
+    S.state = s;
+    body.setAttribute('data-state', s);
+    btn.innerHTML = s === 'run' ? use('stop', '') + 'Стоп' : use('play', '') + 'Старт';
+    hint();
+  }
+
+  // на перших двох рівнях «Старт» підморгує, поки програму жодного разу не запускали
+  function hint() {
+    btn.classList.toggle('hint', S.state === 'edit' && S.lvl < 2 && !S.ran[lv.id] && S.ed.program.length > 0);
+  }
+
+  // ---------------------------------------------------------------- шапка
+
+  function head() {
+    var n = lv.hidden.length + 1, max = RQ.maxStars(lv), h = '', i;
+    $('lvl').textContent = 'Рівень ' + lv.id + ' з ' + N + (S.room ? ' · контрольна' : '');
+    $('name').textContent = S.room ? 'Кімната ' + S.room + ' з ' + n : lv.name;
+    $('cap').textContent = S.room ? 'Контрольна робота' : 'Класна робота';
+    if (S.room) body.setAttribute('data-exam', S.room); else body.removeAttribute('data-exam');
+    $('stars').innerHTML = starsHtml(S.best[S.lvl], max);
+    $('stars').setAttribute('aria-label', 'Зірки: ' + S.best[S.lvl] + ' з ' + max);
+    for (i = 0; i < n; i++) {
+      h += '<i' + (S.ticks[i] ? '>' + use(S.ticks[i] === 1 ? 'tick' : 'cross', '') : i === S.room - 1 ? ' class="now">' : '>') + '</i>';
+    }
+    $('ticks').innerHTML = h;
+    $('ticks').setAttribute('aria-label', 'Кімнати: ' + S.ticks.filter(function (t) { return t === 1; }).length + ' з ' + n + ' пройдено');
+    $('ticks').hidden = !S.room;
+    $('stars').hidden = !!S.room;
+    $('fin').hidden = S.lvl < 4 || !!S.room;
+  }
+
+  // ---------------------------------------------------------------- поле
+
+  function room(rows, flip) {
+    var m = RQ.parseMap(rows), w = m.w * 20, h = m.h * 20, s = '', ln = '', x, y, c, k = 0, kind;
+    S.map = m;
+    for (y = 0; y < m.h; y++) {
+      for (x = 0; x < m.w; x++) {
+        if (!m.walls[y][x]) continue;
+        s += '<use href="#h' + 'AB'.charAt(k++ % 2) + '" transform="' + ((x + y) % 3
+          ? 'translate(' + x * 20 + ' ' + y * 20 + ')'
+          : 'translate(' + (x * 20 + 20) + ' ' + (y * 20 + 20) + ') rotate(180)') + '"/>';
+      }
+    }
+    // лінії клітинок, проведені від руки
+    for (x = 1; x < m.w; x++) {
+      c = x * 20;
+      ln += 'M' + (c + .2) + ' .6C' + (c - .5) + ' ' + r1(h * .3) + ' ' + (c + .6) + ' ' + r1(h * .7) + ' ' + (c - .2) + ' ' + (h - .6);
+    }
+    for (y = 1; y < m.h; y++) {
+      c = y * 20;
+      ln += 'M.6 ' + (c + .2) + 'C' + r1(w * .3) + ' ' + (c - .5) + ' ' + r1(w * .7) + ' ' + (c + .6) + ' ' + (w - .6) + ' ' + (c - .2);
+    }
+    s = '<svg class="fsvg" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true">' + s +
+      '<path class="pen cl" d="' + ln + '"/>' +
+      // рамка, обведена двічі
+      '<path class="pen eg" d="M.4 .8C' + r1(w * .3) + ' -.2 ' + r1(w * .7) + ' 1 ' + (w - .4) + ' .3C' + (w + .3) + ' ' + r1(h * .3) + ' ' + (w - .6) + ' ' + r1(h * .7) + ' ' + (w - .2) + ' ' + (h - .4) +
+      'C' + r1(w * .7) + ' ' + (h + .4) + ' ' + r1(w * .3) + ' ' + (h - .6) + ' .5 ' + (h - .1) + 'C-.3 ' + r1(h * .7) + ' .8 ' + r1(h * .3) + ' .4 .8Z"/>' +
+      '<path class="pen cl" d="M-1.6 .1C' + r1(w * .33) + ' .9 ' + r1(w * .66) + ' -.4 ' + (w + 1.4) + ' .9M' + (w - .7) + ' -1.6C' + (w - .1) + ' ' + r1(h * .33) + ' ' + (w + .6) + ' ' + r1(h * .66) + ' ' + (w - .5) + ' ' + (h + 1.5) +
+      'M' + (w + 1.5) + ' ' + (h - .7) + 'C' + r1(w * .66) + ' ' + (h - .2) + ' ' + r1(w * .33) + ' ' + (h + .7) + ' -1.4 ' + (h - .5) + 'M.9 ' + (h + 1.6) + 'C.2 ' + r1(h * .66) + ' -.5 ' + r1(h * .33) + ' .6 -1.5"/></svg>';
+    for (y = 0; y < m.h; y++) {
+      for (x = 0; x < m.w; x++) {
+        kind = m.walls[y][x] ? 'wall' : x === m.flag.x && y === m.flag.y ? 'flag' : '';
+        for (c = 0; c < m.batteries.length; c++) if (m.batteries[c].x === x && m.batteries[c].y === y) kind = 'bat';
+        s += '<div class="cell" data-x="' + x + '" data-y="' + y + '" data-c="' + kind + '" style="left:' + x * 100 / m.w + '%;top:' + y * 100 / m.h +
+          '%;width:' + 100 / m.w + '%;height:' + 100 / m.h + '%">' +
+          (kind === 'bat' ? use('bat', 'b') : kind === 'flag' ? use('flag', 'fo') + use('flagL', 'fc') : '') + '</div>';
+      }
+    }
+    fg.innerHTML = s;
+    field.className = (m.batteries.length ? 'locked' : '') + (flip ? ' flip' : '');
+    field.setAttribute('aria-label', 'Поле ' + m.w + ' на ' + m.h);
+    robot.style.width = 100 / m.w + '%';
+    robot.style.height = 100 / m.h + '%';
+    robot.className = '';
+    place(m.start.x, m.start.y, 0);
+    tally.hidden = !m.batteries.length;
+    tally.lastChild.textContent = '0/' + m.batteries.length;
+    $('a1').style.left = (m.start.x + .5) * 100 / m.w + '%';
+    $('a2').style.left = (m.flag.x + .5) * 100 / m.w + '%';
+  }
+
+  function cell(x, y) { return fg.querySelector('[data-x="' + x + '"][data-y="' + y + '"]'); }
+
+  function place(x, y, ms) {
+    var on = fg.querySelector('.on');
+    robot.style.transitionDuration = ms + 'ms';
+    robot.style.transform = 'translate(' + x * 100 + '%,' + y * 100 + '%)';
+    robot.setAttribute('data-x', x);
+    robot.setAttribute('data-y', y);
+    if (on) on.classList.remove('on');
+    cell(x, y).classList.add('on');
+  }
+
+  function pose(cls) {
+    robot.className = '';
+    void robot.offsetWidth;
+    robot.className = cls;
+  }
+
+  // ---------------------------------------------------------------- розміри
+
+  // Клітинка зошита g, клітинка поля 2g: поле займає все вільне місце і лягає точно на клітинки сторінки.
+  function fit() {
+    var w = app.clientWidth, h = app.clientHeight, m = S.map, key, list, i, mh = 0, g, k, sq, bw, bh, fw, fh, fx, br, ar, top;
+    if (!m || !w) return;
+    css('--u', Math.round(Math.max(48, Math.min(56, w / 7.5, h / 12.5))) + 'px');
+    css('--mf', r1(Math.max(14.5, Math.min(17, h / 46))) + 'px');
+    // рядок повідомлень резервує місце під найдовший текст рівня, щоб поле не стрибало
+    key = S.lvl + '/' + w + '/' + h;
+    if (key !== fitKey) {
+      fitKey = key;
+      list = [lv.text.before, lv.text.hiddenRun, T.wall, T.off, T.end, T.empty, T.limit, T.nest];
+      if (lv.hidden.length) list.push(T.take, T.locked, T.room);
+      for (i = 0; i < list.length; i++) {
+        mm.className = 'msg' + (i > 1 ? ' err' : '');
+        mm.textContent = list[i];
+        mh = Math.max(mh, mm.offsetHeight);
+      }
+      mm.textContent = '';
+      msg.style.minHeight = mh + 'px';
+    }
+    bw = board.clientWidth;
+    bh = board.clientHeight;
+    g = Math.max(6, Math.floor(Math.min((w - 8) / (m.w * 2 + 2), (bh - 4) / (m.h * 2), 46)));
+    k = Math.max(1, Math.round(g / 19));
+    sq = Math.floor(g / k);  // клітинка зошита; клітинка поля = 2k таких
+    g = sq * k;
+    fw = g * 2 * m.w;
+    fh = g * 2 * m.h;
+    br = board.getBoundingClientRect();
+    ar = app.getBoundingClientRect();
+    fx = Math.round((w - fw) / 2);
+    top = Math.round((bh - fh) / 2);
+    field.style.cssText = 'left:' + (fx - (br.left - ar.left)) + 'px;top:' + top + 'px;width:' + fw + 'px;height:' + fh + 'px';
+    css('--g', sq + 'px');
+    css('--fx', fx + 'px');
+    css('--fy', Math.round(br.top - ar.top + top) + 'px');
+    css('--mx', Math.min(fx + fw + sq * (k > 1 ? 2 : 1), w - 7) + 'px');
+    board.className = 'board ' + (top >= 26 ? 'hi' : 'lo') + (top >= 62 ? ' cap' : '');
+    if (!ring.hidden) over(ring, S.at, 6);
+    if (S.mark != null) over(bad, q('[data-path="' + S.mark + '"]'), 2);
+    placePop();
+    if (!card.hidden) card.style.minHeight = h - msg.parentNode.offsetTop + 4 + 'px';
+  }
+
+  function resized() {
+    if (!(W.CSS && CSS.supports && CSS.supports('height', '100dvh'))) css('--ih', W.innerHeight + 'px');
+    fit();
+  }
+
+  // ---------------------------------------------------------------- програма
+
+  function bodyHtml(nodes, path) {
+    var c = S.ed.cursor, here = c.path.join() === path.join(), h = '', i;
+    for (i = 0; i <= nodes.length; i++) {
+      if (here && c.index === i) h += '<i class="cur" data-cursor></i>';
+      if (i < nodes.length) h += blockHtml(nodes[i], path.concat(i));
+    }
+    return h;
+  }
+
+  function blockHtml(n, path) {
+    var p = path.join('.'), t = n.t, open = S.ed.cursor.path.join('.') === p ? ' open' : '', rm = '. Натисни, щоб прибрати">';
+    if (t === 'repeat') {
+      return '<div class="note y rep' + open + '" data-box="' + p + '"><div class="rh">' +
+        '<button class="rl" data-path="' + p + '" data-t="repeat" aria-label="повторити' + rm + 'повторити</button>' +
+        '<button class="slip cnt" data-count="' + p + '" aria-label="Кількість повторень: ' + n.n + '. Натисни, щоб змінити"><b>×' + n.n + '</b>' + CHEV + '</button></div>' +
+        BR + '<div class="kids">' + bodyHtml(n.body, path) + '</div>' + BRR + '</div>';
+    }
+    if (t === 'if') {
+      return '<div class="note gn iff' + open + '" data-box="' + p + '">' +
+        '<button class="il" data-path="' + p + '" data-t="if" aria-label="' + NAME[t] + rm + face(t) + '<i class="ifm"></i></button>' +
+        BR + '<div class="kids">' + bodyHtml(n.body, path) + '</div>' + BRR + '</div>';
+    }
+    return '<button class="slip' + (DIR[t] ? ' mv' : '') + '" data-path="' + p + '" data-t="' + t + '" aria-label="' + NAME[t] + rm + face(t) + '</button>';
+  }
+
+  function draw() {
+    var e = S.ed, top = !e.cursor.path.length, cost = RQ.cost(e.program), h = '', i, a, t, code, el, right;
+    pl.innerHTML = bodyHtml(e.program, []) + (e.program.length ? '' : '<span class="tip">← тут буде твоя програма</span>') +
+      (top && e.cursor.index < e.program.length ? '<button class="gh" data-act="toend" aria-label="Додавати в кінець програми">+</button>' : '');
+    // стікер обгортає свої блоки щільно, щоб курсор після нього лишався в тому ж рядку
+    a = pl.querySelectorAll('.kids');
+    for (i = a.length - 1; i >= 0; i--) {
+      for (right = 0, el = a[i].firstElementChild; el; el = el.nextElementSibling) right = Math.max(right, el.offsetLeft + el.offsetWidth);
+      if (right) a[i].style.width = right - a[i].offsetLeft + 5 + 'px';
+    }
+    $('mem').textContent = cost + ' / ' + lv.limit;
+    for (i = 0; i < lv.limit; i++) h += i < cost ? '<i class="on"></i>' : '<i></i>';
+    $('bar').innerHTML = h;
+    $('memw').className = 'memw' + (cost >= lv.limit ? ' full' : '');
+    $('memw').setAttribute('aria-label', 'Пам\'ять: використано ' + cost + ' з ' + lv.limit);
+    a = pal.querySelectorAll('button');
+    for (i = 0; i < a.length; i++) {
+      t = a[i].getAttribute('data-add');
+      if (t) {
+        code = E.check(e, t, lv);
+        a[i].classList.toggle('off', code === 'nesting');
+        a[i].setAttribute('aria-disabled', code === 'nesting');
+        a[i].classList.toggle('new', !!S.fresh[t]);
+      } else {
+        a[i].disabled = top;
+        a[i].classList.toggle('hot', !top);
+      }
+    }
+    hint();
+    fit();
+  }
+
+  function palette() {
+    var has = function (t) { return lv.blocks.indexOf(t) >= 0; };
+    var a = ['up', 'down', 'left', 'right', 'take'].filter(has), b = ['repeat', 'if'].filter(has);
+    function row(list, close) {
+      var cols = list.map(function (t) { return t === 'repeat' ? '1.35fr' : t === 'take' ? '1.3fr' : '1fr'; });
+      var h = list.map(function (t) {
+        return '<button class="' + (t === 'repeat' ? 'note y' : t === 'if' ? 'note gn' : 'slip') + '" data-add="' + t + '" aria-label="' + NAME[t] + '">' + face(t) + '</button>';
+      }).join('');
+      if (close) { cols.push('1fr'); h += '<button class="slip" data-act="close" aria-label="закрити блок">закрити' + BRR + '</button>'; }
+      return '<div class="row" style="grid-template-columns:' + cols.join(' ') + '">' + h + '</div>';
+    }
+    pal.innerHTML = row(a) + (b.length ? row(b, 1) : '');
+    prog.className = b.length ? 'prog' : 'prog one';
+  }
+
+  // будь-яка дія редактора проходить тут
+  function edit(next, keepPop) {
+    if (S.state === 'run' || S.state === 'won' || next === S.ed) return;
+    var changed = next.program !== S.ed.program;
+    S.ed = next;
+    if (!keepPop) S.pop = null;
+    if (changed) {
+      if (S.state !== 'edit') reset();
+      say(lv.text.before);
+      store();
+    }
+    draw();
+  }
+
+  function add(t) {
+    var r = E.insert(S.ed, t, lv);
+    if (r.ok) { delete S.fresh[t]; return edit(r.state); }
+    say(r.code === 'limit' ? T.limit : T.nest, 'err');
+    if (r.code === 'limit') { $('memw').classList.remove('blink'); void msg.offsetWidth; $('memw').classList.add('blink'); }
+  }
+
+  // ---------------------------------------------------------------- ×N
+
+  function placePop() {
+    var chip = S.pop != null && q('[data-count="' + S.pop + '"]'), r, a, x, y, n;
+    pop.hidden = !chip;
+    if (!chip) { S.pop = null; return; }
+    r = chip.getBoundingClientRect();
+    a = app.getBoundingClientRect();
+    x = r.left + r.width / 2 - pop.offsetWidth / 2 - a.left;
+    y = r.top - a.top - pop.offsetHeight - 3;
+    if (y < 2) y = r.bottom - a.top + 3;
+    pop.style.left = Math.max(4, Math.min(a.width - pop.offsetWidth - 4, x)) + 'px';
+    pop.style.top = y + 'px';
+    n = E.nodeAt(S.ed.program, toPath(S.pop)).n;
+    pop.firstElementChild.disabled = n <= 2;
+    pop.lastElementChild.disabled = n >= 9;
+  }
+
+  function count(d) {
+    if (S.pop == null) return;
+    var p = toPath(S.pop);
+    edit(E.setCount(S.ed, p, E.nodeAt(S.ed.program, p).n + d), 1);
+  }
+
+  // ---------------------------------------------------------------- виконання
+
+  function halt() {
+    runId++;
+    clearTimeout(timer);
+  }
+
+  function wait(ms, fn) {
+    var id = runId;
+    timer = setTimeout(function () { if (id === runId) fn(); }, ms);
+  }
+
+  // рамка маркера або червоний хрестик поверх блока
+  function over(o, el, pad) {
+    o.hidden = !el;
+    if (!el) return;
+    var r = el.getBoundingClientRect(), b = prog.getBoundingClientRect();
+    o.style.left = r.left - b.left - pad + 'px';
+    o.style.top = r.top - b.top - pad + 'px';
+    o.style.width = r.width + pad * 2 + 'px';
+    o.style.height = r.height + pad * 2 + 'px';
+  }
+
+  function point(p, kind) {
+    var a = pl.querySelectorAll('.tr'), parts = p.split('.'), i, b;
+    for (i = 0; i < a.length; i++) a[i].classList.remove('tr');
+    for (i = 1; i <= parts.length; i++) {
+      b = q('[data-box="' + parts.slice(0, i).join('.') + '"]');
+      if (b) b.classList.add('tr');
+    }
+    S.at = kind === 'loop' ? q('[data-box="' + p + '"] .rh') : q('[data-path="' + p + '"]');
+    over(ring, S.at, 6);
+  }
+
+  // показує один крок і повертає його тривалість
+  function step(st, speed) {
+    var k = st.kind, d = CONFIG.stepMs / speed / (S.fast ? 2 : 1), p = st.path.join('.'), el, c, b, r, t;
+    point(p, k);
+    if (k === 'move') { place(st.x, st.y, d); return d; }
+    if (k === 'loop') {
+      el = q('[data-count="' + p + '"] b');
+      if (el) el.textContent = st.iter + '/' + st.of;
+      return d * .5;
+    }
+    if (k === 'if') {
+      el = q('[data-path="' + p + '"] .ifm');
+      if (el) { el.innerHTML = use(st.ok ? 'tick' : 'cross', ''); el.className = 'ifm'; void el.offsetWidth; el.className = 'ifm go' + (st.ok ? '' : ' x'); }
+      return d * .7;
+    }
+    if (k === 'take') {
+      c = cell(st.x, st.y);
+      b = c.querySelector('.b');
+      r = b.getBoundingClientRect();
+      t = tally.getBoundingClientRect();
+      c.style.zIndex = 5;
+      c.setAttribute('data-c', '');
+      b.style.transition = 'transform ' + d * .8 + 'ms ease-in, opacity ' + d * .8 + 'ms ease-in';
+      b.style.transform = 'translate(' + (t.left + 10 - r.left - r.width / 2) + 'px,' + (t.top + 10 - r.top - r.height / 2) + 'px) scale(.4)';
+      b.style.opacity = 0;
+      tally.lastChild.textContent = S.map.batteries.length - st.left + '/' + S.map.batteries.length;
+      if (!st.left) field.classList.remove('locked');
+      return d;
+    }
+    if (k === 'bump') {
+      robot.style.setProperty('--bx', DIR[st.dir][0]);
+      robot.style.setProperty('--by', DIR[st.dir][1]);
+    }
+    pose(k === 'bump' ? 'bump' : 'hang');
+    return d * 1.3;
+  }
+
+  function play(res, speed, done) {
+    var i = 0;
+    (function next() {
+      if (i < res.steps.length) return wait(step(res.steps[i++], speed), next);
+      if (res.status === 'win') pose('win');
+      wait(res.status === 'win' ? 450 : 60, function () { done(res); });
+    })();
+  }
+
+  // поле на початок, позначки геть
+  function reset() {
+    halt();
+    S.room = 0;
+    S.ticks = [];
+    S.mark = S.at = null;
+    S.fast = false;
+    ring.hidden = bad.hidden = true;
+    $('x2').hidden = true;
+    room(lv.map);
+    head();
+    setState('edit');
+  }
+
+  function fail(res, hidden) {
+    var s = res.status, last = res.steps[res.steps.length - 1], t = T[s], m = S.map, d, c;
+    if (s === 'wall') {
+      d = DIR[last.dir];
+      if (last.x + d[0] < 0 || last.y + d[1] < 0 || last.x + d[0] >= m.w || last.y + d[1] >= m.h) t = T.off;
+    }
+    ring.hidden = true;
+    if (res.failPath) {
+      S.mark = res.failPath.join('.');
+      over(bad, q('[data-path="' + S.mark + '"]'), 2);
+    } else {
+      pose('shrug');
+      if (s === 'locked') { c = cell(m.flag.x, m.flag.y); c.classList.remove('deny'); void c.offsetWidth; c.classList.add('deny'); }
+    }
+    setState('fail');
+    say(hidden ? T.room : t, 'err');
+  }
+
+  function win() {
+    var n = RQ.stars({
+      passed: true, cost: RQ.cost(S.ed.program), refCost: RQ.cost(lv.ref),
+      hasHidden: lv.hidden.length > 0, hiddenFirstTry: S.hf[lv.id] === true
+    });
+    if (n > S.best[S.lvl]) S.best[S.lvl] = n;
+    ring.hidden = true;
+    S.card = 1;
+    setState('won');
+    head();
+    note(n);
+    store();
+  }
+
+  // записка вчителя
+  function note(n) {
+    var c = RQ.cost(S.ed.program), r = RQ.cost(lv.ref), max = RQ.maxStars(lv);
+    $('cst').innerHTML = starsHtml(n, max);
+    $('cst').setAttribute('aria-label', 'Зірки: ' + n + ' з ' + max);
+    $('ct').textContent = lv.text.after;
+    $('cl').textContent = lv.id < LV.length ? 'нове слово:' : 'підсумок:';
+    $('cw').textContent = lv.concept;
+    $('co').textContent = c > r ? 'Можна коротше — спробуй у ' + r + (r < 5 ? ' блоки' : ' блоків') : '';
+    card.hidden = false;
+    fit();
+  }
+
+  // контрольна: та сама програма в кімнатах, яких гравець не бачив
+  function exam(j, i) {
+    if (i >= lv.hidden.length) return win();
+    field.classList.add('out');  // стара сторінка перегортається
+    wait(200, function () {
+      S.room = i + 2;
+      room(lv.hidden[i], 1);
+      head();
+      wait(480, function () {
+        play(j.hidden[i], 2, function (res) {
+          var ok = res.status === 'win', m = $('okm');
+          S.ticks[i + 1] = ok ? 1 : 2;
+          head();
+          if (!ok) return fail(res, 1);
+          m.setAttribute('class', '');
+          void m.getBoundingClientRect();
+          m.setAttribute('class', 'go');
+          wait(450, function () { exam(j, i + 1); });
+        });
+      });
+    });
+  }
+
+  function run() {
+    var j;
+    if (S.state === 'run') return stop();
+    if (S.state === 'won' || S.fin) return;
+    S.pop = null;
+    if (!S.ed.program.length) { placePop(); return say(T.empty, 'err'); }
+    j = RQ.judge(S.ed.program, lv);
+    if (!j.valid.ok) return say(T.limit, 'err');
+    reset();
+    draw();
+    S.ran[lv.id] = 1;
+    setState('run');
+    say(lv.text.before);
+    play(j.visible, 1, function (res) {
+      if (res.status !== 'win') return fail(res);
+      if (!lv.hidden.length) return win();
+      if (S.hf[lv.id] === undefined) { S.hf[lv.id] = j.passed; store(); }
+      S.room = 1;
+      S.ticks = [1];
+      head();
+      say(lv.text.hiddenRun);
+      wait(1200, function () { exam(j, 0); });
+    });
+  }
+
+  function stop() {
+    if (S.state === 'won') return;
+    reset();
+    draw();
+    say(lv.text.before);
+  }
+
+  // ---------------------------------------------------------------- рівні та підсумок
+
+  function screen(name) {
+    body.setAttribute('data-screen', name);
+    $('final').hidden = name !== 'final';
+  }
+
+  function go(i, program) {
+    i = Math.max(0, Math.min(N - 1, i | 0));
+    S.lvl = i;
+    lv = LV[i];
+    S.fin = S.card = 0;
+    S.pop = null;
+    S.fresh = {};
+    lv.blocks.forEach(function (t) { if (i && LV[i - 1].blocks.indexOf(t) < 0) S.fresh[t] = 1; });
+    S.ed = E.load(program || lv.prefill || []);
+    body.setAttribute('data-level', lv.id);
+    card.hidden = true;
+    screen('game');
+    palette();
+    reset();
+    say(lv.text.before);
+    draw();
+    store();
+  }
+
+  function load(program) {
+    if (S.state === 'won') { card.hidden = true; S.card = 0; }
+    reset();
+    S.ed = E.load(program);
+    S.pop = null;
+    say(lv.text.before);
+    draw();
+    store();
+  }
+
+  function finish() {
+    var p = passed(), tot = 0, max = 0, h = '', i, url = CONFIG.linkUrl;
+    var loops = S.best[2] || S.best[3], conds = S.best[4] || S.best[5];
+    function li(what, term) { h += '<li>' + use('tick', '') + what + ' — це <b>' + term + '</b></li>'; }
+    if (S.state === 'run') { reset(); draw(); say(lv.text.before); }
+    for (i = 0; i < N; i++) { tot += S.best[i]; max += RQ.maxStars(LV[i]); }
+    S.fin = 1;
+    S.pop = null;
+    placePop();
+    $('rank').textContent = RQ.rank(p) || 'Стажер';
+    $('fst').innerHTML = use('star', 'on') + tot + '<small>з ' + max + ' зірок · рівнів: ' + p + ' з ' + N + '</small>';
+    if (p) li('Писав програми' + (loops && conds ? ' з циклами й умовами' : loops ? ' з циклами' : conds ? ' з умовами' : ''), 'програмування');
+    if (S.best[1]) li('Шукав і виправляв помилку', 'налагодження');
+    if (S.best[4]) li('Перевіряв програму в невідомих умовах', 'тестування');
+    $('did').innerHTML = h;
+    $('bridge').textContent = CONFIG.bridge;
+    if (url && S.tag) url += (url.indexOf('?') < 0 ? '?' : '&') + 'utm_source=robot_quest&utm_medium=qr&utm_content=school_' + S.tag;
+    $('link').hidden = !url;
+    $('link').href = url || '#';
+    $('link').textContent = CONFIG.linkLabel;
+    $('back').hidden = p >= N;
+    $('back').textContent = '← До рівня ' + lv.id;
+    screen('final');
+    store();
+  }
+
+  var ACT = {
+    run: run,
+    clear: function () { edit(E.clear(S.ed)); },
+    close: function () { edit(E.close(S.ed)); },
+    toend: function () { edit(E.toEnd(S.ed)); },
+    dec: function () { count(-1); },
+    inc: function () { count(1); },
+    again: function () { card.hidden = true; S.card = 0; reset(); draw(); say(lv.text.before); store(); },
+    next: function () { if (S.lvl + 1 < N) go(S.lvl + 1); else finish(); },
+    finish: finish,
+    back: function () { S.fin = 0; screen('game'); fit(); store(); },
+    replay: function () { for (var i = 0; i < N; i++) S.best[i] = 0; S.hf = {}; S.ran = {}; go(0); }
+  };
+
+  // ---------------------------------------------------------------- події
+
+  app.addEventListener('click', function (ev) {
+    var t = ev.target, b = t.closest('button'), a, late = Date.now() - popAt < 350;
+    if (b && (a = b.getAttribute('data-act'))) {
+      if (a === 'toend' && late) return;
+      return ACT[a] && ACT[a]();
+    }
+    if (b && (a = b.getAttribute('data-add'))) return S.state === 'run' || add(a);
+    if (t.closest('#prog')) {
+      if (S.state === 'run' || late) return;
+      if ((b = t.closest('[data-count]'))) { a = b.getAttribute('data-count'); S.pop = S.pop === a ? null : a; return placePop(); }
+      if ((b = t.closest('[data-path]'))) return edit(E.remove(S.ed, toPath(b.getAttribute('data-path'))));
+      if ((b = t.closest('[data-box]'))) return edit(E.enter(S.ed, toPath(b.getAttribute('data-box'))));
+      return edit(E.toEnd(S.ed));
+    }
+    if (S.state === 'run' && t.closest('#board')) {
+      S.fast = !S.fast;
+      $('x2').hidden = !S.fast;
+    }
+  });
+
+  // натиск повз віконце «− +» закриває його
+  D.addEventListener('pointerdown', function (ev) {
+    var t = ev.target;
+    if (S.pop == null || !t.closest || t.closest('#pop') || t.closest('[data-count="' + S.pop + '"]')) return;
+    S.pop = null;
+    placePop();
+    if (t.closest('#prog')) popAt = Date.now();  // цей натиск лише закриває віконце, блоки не чіпає
+  }, true);
+
+  function later() {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(resized);
+  }
+  W.addEventListener('resize', later);
+  W.addEventListener('orientationchange', function () { setTimeout(later, 200); });
+
+  // ---------------------------------------------------------------- старт
+
+  (function () {
+    var p = restore(), fin = S.fin, won = S.card;
+    resized();
+    go(S.lvl, p);
+    if (fin) finish();
+    else if (won) { S.card = 1; setState('won'); note(S.best[S.lvl]); store(); }
+  })();
+
+  return {
+    go: go, load: load, run: run, stop: stop, finish: finish, fit: fit,
+    state: function () {
+      return { level: lv.id, state: S.state, program: RQ.clone(S.ed.program), best: S.best.slice(), passed: passed() };
+    }
+  };
+})();
+</script>
+</body>
+</html>

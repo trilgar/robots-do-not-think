@@ -1,14 +1,21 @@
 <!DOCTYPE html>
-<html lang="uk">
+<html lang="uk" translate="no">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="only light">
+<meta name="google" content="notranslate">
 <meta name="theme-color" content="#f8f6ec">
 <meta name="format-detection" content="telephone=no">
+<meta name="description" content="Склади з блоків програму для робота: кроки, цикли, умови й пошук помилок. Гра на кілька хвилин, просто в браузері телефона.">
+<meta property="og:title" content="Запрограмуй робота">
+<meta property="og:description" content="Склади з блоків програму для робота: кроки, цикли, умови й пошук помилок. Гра на кілька хвилин, просто в браузері телефона.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23f8f6ec'/%3E%3Cg fill='%23fffefa' stroke='%231b2e8c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 9V6M4 15v4M28 15v4'/%3E%3Crect x='7' y='9' width='18' height='15' rx='3'/%3E%3Cpath d='M12.5 20q3.5 1.6 7 0M11 28h10'/%3E%3C/g%3E%3Cg fill='%231b2e8c'%3E%3Ccircle cx='12.5' cy='15' r='2'/%3E%3Ccircle cx='19.5' cy='15' r='2'/%3E%3Ccircle cx='16' cy='4.5' r='2'/%3E%3C/g%3E%3C/svg%3E">
 <title>Запрограмуй робота</title>
 <style>
 /* ----- Зошит у клітинку ----- */
 :root{
+  color-scheme:only light;  /* браузер не перефарбовує сторінку в темній темі */
   --paper:#f8f6ec; --grid:#c9dcea;
   --ink:#1b2e8c; --deep:#101d63;  /* кулькова ручка */
   --red:#c81d20; --margin:#e77068;  /* ручка вчителя */
@@ -17,7 +24,7 @@
   --pink:#ff4a9c;  /* маркер */
   --white:#fffefa;
   /* розміри виставляє скрипт (fit) */
-  --u:48px; --g:18px; --fx:0px; --fy:0px; --mx:-9px; --mf:14.5px;
+  --u:48px; --g:18px; --fx:0px; --fy:0px; --mf:14.5px;
   --fs:calc(var(--u) * .32);
   --ra:2px 6px 3px 7px / 6px 2px 7px 3px; --rb:9px 3px 8px 4px / 4px 9px 3px 8px; --rc:14px 5px 16px 6px / 6px 15px 5px 14px;  /* нерівні кути */
   --sans:system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -33,6 +40,11 @@ body{
 }
 button,a{font:inherit; color:inherit; background:none; border:0; border-radius:0; cursor:pointer; -webkit-appearance:none; appearance:none; text-decoration:none}
 button:disabled{cursor:default}
+/* Натиск видно одразу: кнопка темнішає, тінь зникає, край стає темнішим. Розмір і місце не змінюються:
+   дотик шукає кнопку за координатами пальця, і зсув під пальцем збив би його. */
+button:active, a:active{filter:brightness(.87); box-shadow:inset 0 0 0 2px rgba(16,29,99,.3) !important}
+button:disabled:active{filter:none; box-shadow:none !important}
+:focus-visible{outline:3px solid var(--pink); outline-offset:2px}
 svg{display:block; overflow:visible; pointer-events:none}
 [hidden]{display:none !important}
 .defs{position:absolute; width:0; height:0}
@@ -47,7 +59,7 @@ svg{display:block; overflow:visible; pointer-events:none}
 .gf{fill:var(--gd)}
 
 /* ----- сторінка ----- */
-.app, #final{
+.app, #final, #side{
   background-color:var(--paper);
   background-image:
     linear-gradient(90deg, rgba(16,29,99,.10), rgba(16,29,99,0) 9px),
@@ -61,8 +73,8 @@ svg{display:block; overflow:visible; pointer-events:none}
   height:100vh; height:var(--ih, 100vh);
 }
 @supports (height:100dvh){.app{height:100dvh}}
-.app::before, #final::before{
-  content:""; position:absolute; top:0; bottom:0; left:var(--mx); width:1.5px; background:var(--margin);
+.app::before, #final::before, #side::before{  /* червона лінія полів: за краєм вмісту, на кожному рівні там само */
+  content:""; position:absolute; top:0; bottom:0; right:7px; width:1.5px; background:var(--margin);
 }
 .page{
   position:relative; height:100%; display:flex; flex-direction:column;
@@ -72,16 +84,17 @@ svg{display:block; overflow:visible; pointer-events:none}
 .page > *{flex:0 0 auto}
 
 /* ----- шапка ----- */
-.head{height:42px; display:flex; align-items:center}
+/* шапка: коли тісно, скрипт (squeeze) скорочує «Завершити гру» і зменшує назву; крайній випадок — другий рядок */
+.head{min-height:42px; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end}
 .title{
-  position:relative; white-space:nowrap; padding-bottom:5px;
+  position:relative; flex:0 0 auto; margin-right:auto; white-space:nowrap; padding-bottom:5px;
   font:italic 700 19px/1 var(--hand); letter-spacing:.01em;
   transform:rotate(-1.4deg); transform-origin:0 100%;
 }
 .title small{display:block; margin:0 0 2px 1px; font:italic 400 12px/1 var(--hand); color:var(--pencil); letter-spacing:0}
 .title svg{position:absolute; left:-2px; bottom:-2px; width:calc(100% + 6px); height:7px}
 [data-exam] #name{color:var(--red)}
-.memw{margin-left:auto; text-align:center; font:italic 400 10.5px/1 var(--hand); color:var(--pencil)}
+.memw{margin-left:8px; text-align:center; font:italic 400 10.5px/1 var(--hand); color:var(--pencil)}
 #mem{
   display:block; margin-top:1px; padding:2px 7px 3px; white-space:nowrap;
   font:italic 700 15px/1 var(--hand); color:var(--ink); background:var(--paper);
@@ -107,17 +120,24 @@ svg{display:block; overflow:visible; pointer-events:none}
 .ticks .now{border-style:dashed; animation:pulse .6s ease-in-out infinite alternate}
 .ticks svg{position:absolute; left:1px; top:-4px; width:20px; height:20px}
 .fin{
-  flex:0 0 auto; height:48px; min-width:48px; margin-left:6px; padding:0 2px;
+  flex:0 0 auto; height:48px; min-width:48px; margin:-3px 0 -3px 6px; padding:0 2px; white-space:nowrap;
   font:italic 700 13px/1 var(--hand); color:var(--ink);
 }
 .fin span{border-bottom:1.5px solid var(--ink); padding-bottom:1px}
+.sm .title{font-size:16.5px}
+.sm .stars{margin-left:4px}
+.sm .stars svg{width:19px; height:19px}
+.sm .fin{margin-left:2px}
 
 /* ----- поле ----- */
-.board{flex:1 1 0; min-height:48px; position:relative}
+.board{flex:1 1 0; min-height:48px; min-height:var(--bm, 48px); position:relative}
 #cap{position:absolute; left:0; right:0; top:7px; display:none; text-align:center; font:italic 400 17px/1 var(--hand); transform:rotate(-1deg)}
 .cap #cap{display:block}
 [data-exam] #cap{font-weight:700; text-decoration:underline}
-#field{position:absolute}
+#field{  /* непрозорий аркуш у ту саму клітинку: лінія поля зошита лишається під ним */
+  position:absolute; background-color:var(--paper); background-size:var(--g) var(--g);
+  background-image:linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+}
 #fg, .fsvg{position:absolute; left:0; top:0; width:100%; height:100%}
 .wash{fill:rgba(27,46,140,.11)}
 .hatch{fill:none; stroke:var(--ink); stroke-opacity:.72; stroke-width:1.05; stroke-linecap:round; vector-effect:non-scaling-stroke}
@@ -129,6 +149,7 @@ svg{display:block; overflow:visible; pointer-events:none}
 .cell .fo, .locked .cell .fc{display:block}
 .cell .fc, .locked .cell .fo{display:none}
 .cell.deny .fc{animation:deny .5s}
+.cell.deny .b{animation:deny .5s 3}
 #robot{position:absolute; left:0; top:0; z-index:2; transition:transform .35s cubic-bezier(.4,.1,.3,1); will-change:transform}
 #robot svg{width:100%; height:100%; transform-origin:50% 80%}
 #robot.bump svg{animation:bump .45s}
@@ -155,15 +176,17 @@ svg{display:block; overflow:visible; pointer-events:none}
 .ann svg{width:15px; height:15px; margin:0 2px}
 #a1{bottom:100%; margin-bottom:3px; transform:translateX(-22%) rotate(-4deg)}
 #a2{top:100%; margin-top:3px; transform:translateX(-78%) rotate(-3deg)}
-#x2{
-  position:absolute; left:100%; bottom:0; margin-left:6px;
-  font:italic 700 17px/1 var(--hand); color:var(--red); transform:rotate(-8deg);
+#x2{  /* підказка «тицьни по полю — швидше»: під полем, а коли там тісно — уздовж правого краю */
+  position:absolute; left:100%; bottom:0; margin-left:5px; white-space:nowrap;
+  font:italic 400 12px/1 var(--hand); color:var(--pencil); transform-origin:0 100%; transform:rotate(-90deg) translateY(100%);
 }
-.hi #x2{left:0; bottom:auto; top:100%; margin:5px 0 0}
+#x2.sp{margin-left:6px; font:italic 700 17px/1 var(--hand); color:var(--red); transform:rotate(-8deg)}
+.hi #x2{left:0; bottom:auto; top:100%; margin:6px 0 0; transform:none}
+.hi #x2.sp{margin:5px 0 0; transform:rotate(-8deg)}
 #okm{position:absolute; left:50%; top:50%; width:74px; height:74px; margin:-40px 0 0 -34px; z-index:3; color:var(--red); opacity:0}
 #okm.go{animation:stamp .6s}
-.flip{animation:flip .35s}
-.out{animation:out .2s forwards}
+.flip{animation:flip .25s}
+.out{animation:out .15s forwards}
 
 /* ----- повідомлення ----- */
 .mw{position:relative; margin:1px 0 3px}
@@ -201,29 +224,40 @@ svg{display:block; overflow:visible; pointer-events:none}
 .br.r{transform:scaleX(-1)}
 
 /* ----- програма ----- */
-.prog{position:relative; min-height:calc(var(--u) * 2 + 21px); cursor:pointer}
-.prog.one{min-height:calc(var(--u) + 8px)}
-#pl{display:flex; flex-wrap:wrap; align-items:center; align-content:flex-start; padding-top:2px}
+/* Висока програма поступається полю: .prog стискається до одного рядка і прокручується всередині.
+   Поля й від’ємні відступи — щоб скотч, рамка маркера і хрестик не обрізались краєм прокрутки. */
+.page > .prog{
+  flex:0 1 auto; position:relative; min-height:calc(var(--u) + 26px); cursor:pointer;
+  margin:-14px -9px -4px -16px; padding:14px 9px 4px 16px;
+  overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none;
+}
+.prog::-webkit-scrollbar{display:none}
+/* прокручена програма не залазить на рядок повідомлень */
+.prog.sc{-webkit-clip-path:inset(13px 0 0 0); clip-path:inset(13px 0 0 0)}
+#pl{display:flex; flex-wrap:wrap; align-items:center; align-content:flex-start; padding-top:4px; min-height:calc(var(--u) * 2 + 21px)}
+.one #pl{min-height:calc(var(--u) + 8px)}
+#pl.shk, .cnt.shk{animation:nudge .4s}
 #pl > *{flex:0 0 auto; margin:0 4px 5px 0}
 #pl > .cur:last-child{margin-right:0}
 #pl > .slip:nth-child(3n+1){transform:rotate(-1.6deg)}
 #pl > .slip:nth-child(3n+2){transform:rotate(1.2deg)}
-#pl > .rep, #pl > .iff{flex:0 1 auto}
+#pl > .rep, #pl > .iff{flex:0 1 auto; max-width:calc(100% - 36px)}  /* курсор після стікера лишається в тому ж рядку */
 .rep{
   display:flex; align-items:stretch; max-width:100%; min-height:calc(var(--u) * 2 + 14px);
   padding:3px 4px 3px 5px; border-radius:1px 2px 9px 2px; transform:rotate(-.4deg);
 }
-.rep::before, .sheet::before{  /* смужка скотчу */
-  content:""; position:absolute; top:-2px; left:-15px; width:38px; height:12px; z-index:2;
+.rep::before, .sheet::before, #qr::before{  /* смужка скотчу */
+  content:""; position:absolute; top:4px; left:-17px; width:38px; height:12px; z-index:2;  /* кутик скотчу не дістає до тексту завдання */
   transform:rotate(-40deg); pointer-events:none;
   background:repeating-linear-gradient(90deg, rgba(105,195,86,.84) 0, rgba(105,195,86,.84) 5px, rgba(255,254,250,.84) 5px, rgba(255,254,250,.84) 10px);
   box-shadow:0 1px 0 rgba(16,29,99,.18);
 }
-.rh{flex:0 0 auto; display:flex; flex-direction:column; width:calc(var(--u) * 1.34)}
+.rh{flex:0 0 auto; display:flex; flex-direction:column; width:calc(var(--u) * 1.34); min-width:-webkit-max-content; min-width:max-content}  /* збільшений шрифт: напис не вилазить за свій стовпчик */
 .rl{flex:1 1 auto; min-height:48px; font-size:calc(var(--fs) * .75); letter-spacing:-.015em; transform:rotate(-2deg)}
-.cnt{flex:0 0 auto; width:100%; padding:0; font:italic 700 calc(var(--u) * .44)/1 var(--hand); transform:rotate(1.2deg)}
+.cnt{flex:0 0 auto; width:100%; margin-top:6px; padding:0; font:italic 700 calc(var(--u) * .44)/1 var(--hand); transform:rotate(1.2deg)}  /* проміжок: палець між написом і числом нічого не зачепить */
 .cnt svg{width:9px; height:calc(var(--u) * .46); margin-left:3px}
 .kids{flex:0 1 auto; min-width:0; display:flex; flex-wrap:wrap; align-items:center; align-content:center; padding-left:3px}
+.pe > .kids{align-content:flex-start}  /* віконце − + відкрите: блоки стікера піднімаються, воно стає під ними */
 .kids > *{flex:0 0 auto; margin:1px 4px 1px 0}
 .kids > .iff{flex:0 1 auto}
 .kids > .slip:nth-child(odd){transform:rotate(-1.8deg)}
@@ -240,16 +274,21 @@ svg{display:block; overflow:visible; pointer-events:none}
 .iff .kids > *{margin:0 3px 0 0}
 .open{outline:2.4px solid var(--ink); outline-offset:-1px; box-shadow:3px 5px 0 rgba(16,29,99,.34)}
 .tr{outline:2px dashed var(--ink); outline-offset:-1px}
-.ifm{position:absolute; left:-3px; top:-6px; width:22px; height:22px; border-radius:50%; display:none; color:var(--ink); background:var(--white); border:1.6px solid var(--ink)}
+/* відповідь на умову під час запуску: «так» або «ні» дрібно під написом, без рамки — це не кнопка */
+.ifm{position:absolute; right:2px; bottom:0; display:none; font:italic 700 13px/1 var(--hand); color:var(--deep)}
 .ifm.go{display:block; animation:pop .25s}
-.ifm svg{position:absolute; left:3px; top:3px; width:13px; height:13px}
-.ifm.x{border-style:dashed; color:var(--pencil); border-color:var(--pencil)}
+.ifm.x{font-weight:400; color:var(--pencil)}
 
 /* курсор: сюди стане наступний блок */
 .cur{
   width:calc(var(--u) * .58); height:calc(var(--u) - 6px);
   border:2px dashed var(--ink); border-radius:var(--ra);
   background:rgba(255,254,250,.7); animation:pulse 1s ease-in-out infinite alternate;
+}
+/* пам’ять повна: місце вставки видно, але воно перекреслене і не кличе додавати */
+.full .cur{
+  animation:none; opacity:.45; border-color:var(--pencil);
+  background:linear-gradient(to bottom right, rgba(89,96,121,0) 47%, var(--pencil) 48%, var(--pencil) 52%, rgba(89,96,121,0) 53%);
 }
 .tip{font:italic 400 14px/1 var(--hand); color:var(--pencil); transform:rotate(-2deg)}
 .gh{
@@ -259,16 +298,15 @@ svg{display:block; overflow:visible; pointer-events:none}
 
 /* поточний блок: рамка маркером + вказівник ▶ */
 #ring, #bad{position:absolute; z-index:4; pointer-events:none}
-#ring{transition:left .12s, top .12s, width .12s, height .12s}
 #ring svg, #bad .x{position:absolute; left:0; top:0; width:100%; height:100%}
 #ring path{fill:none; stroke:var(--pink); stroke-width:6; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; opacity:.9}
-#ring .ptr{left:-6px; top:50%; width:16px; height:20px; margin-top:-10px}
+#ring .ptr{left:-2px; top:50%; width:13px; height:17px; margin-top:-8.5px}  /* на лівому краї свого блока, сусідів не закриває */
 #ring .ptr path{fill:var(--ink); stroke:var(--white); stroke-width:3.2; paint-order:stroke; opacity:1}
 /* блок-винуватець: закреслено червоною ручкою, хвиляста лінія, знак «!» */
 #bad{color:var(--red); animation:pop .3s}
 #bad path{stroke-width:3}
 #bad .w{position:absolute; left:-2px; top:100%; width:calc(100% + 4px); height:8px; margin-top:-1px}
-#bad b{left:auto; right:-7px; top:-9px; margin:0; transform:none; box-shadow:0 0 0 2px var(--paper)}
+#bad b{left:auto; right:-7px; top:auto; bottom:-8px; margin:0; transform:none; box-shadow:0 0 0 2px var(--paper)}
 
 /* ----- лінія відрізу ----- */
 .cut{height:6px; display:flex; align-items:center; margin:0 -3px 2px}
@@ -282,10 +320,16 @@ svg{display:block; overflow:visible; pointer-events:none}
 .row > :nth-child(odd){transform:rotate(-1.1deg)}
 .row > :nth-child(even){transform:rotate(1deg)}
 .row .br{height:calc(var(--u) * .56); margin-left:6px}
-.row .off{opacity:.34; box-shadow:none; border:1.6px dashed var(--ink)}
-.row button:disabled{opacity:.34; box-shadow:none; border-style:dashed}
-.row .hot{background:var(--yellow); border-width:2.4px; box-shadow:2px 3.5px 0 rgba(16,29,99,.4)}
-.row .hot .br{animation:pulse .7s ease-in-out infinite alternate}
+.row .off{box-shadow:none; border:1.6px dashed var(--ink)}
+.row button:disabled{box-shadow:none; border-style:dashed}
+/* притлумлена кнопка лишається непрозорою: зверху вуаль кольору паперу, тож лінія поля крізь неї не світиться */
+.row .off::before, .row button:disabled::before, [data-state=run] .row > ::before, [data-state=run] .act .clear::before{
+  content:""; position:absolute; left:-2px; top:-2px; right:-2px; bottom:-2px; z-index:1;
+  border-radius:inherit; background:rgba(248,246,236,.66);
+}
+.row .off::before{background:rgba(248,246,236,.4)}  /* «сюди не можна» — натискається і пояснює, тому напис читається (3:1) */
+[data-state=run] .row > ::before, [data-state=run] .act .clear::before{background:rgba(248,246,236,.6)}
+.row .hot{background:var(--yellow)}
 .row .new::after{
   content:"нове!"; position:absolute; top:-10px; right:-3px; padding:1px 5px 2px; z-index:2;
   font:italic 700 12px/1 var(--hand); color:var(--red); background:var(--paper);
@@ -301,6 +345,9 @@ svg{display:block; overflow:visible; pointer-events:none}
   background:var(--paper); transform:rotate(-.6deg);
 }
 .clear svg{width:calc(var(--fs) * 1.4); height:calc(var(--fs) * 1.4); margin-right:6px}
+.clear .ud, .un .er{display:none}
+.un .ud{display:block}
+.un{color:var(--ink); border-color:var(--ink)}
 .start{
   display:flex; align-items:center; justify-content:center;
   color:#fff; font:italic 800 calc(var(--u) * .44)/1 var(--sans); letter-spacing:.06em; text-transform:uppercase;
@@ -315,19 +362,22 @@ svg{display:block; overflow:visible; pointer-events:none}
   color:var(--ink); background:var(--white); border:2.4px solid var(--ink);
 }
 [data-state=run] .start svg{fill:var(--ink); stroke:var(--ink)}
-[data-state=run] .pal, [data-state=run] .clear, [data-state=run] .fin{opacity:.4; pointer-events:none}
-[data-state=run] .cur, [data-state=run] .gh, [data-state=run] .cnt svg{display:none}
+[data-state=run] .pal, [data-state=run] .clear, [data-state=run] .fin{pointer-events:none}
+[data-state=run] .fin{opacity:.4}
+[data-state=run] .row > *{box-shadow:none}
+[data-state=run] .cur, [data-state=run] .gh{visibility:hidden}  /* місце лишається: блоки не стрибають між запуском і правкою */
+[data-state=run] .cnt svg{display:none}
 [data-state=run] .prog{cursor:default}
-[data-state=won] .mw, [data-state=won] .prog, [data-state=won] .cut, [data-state=won] .pal, [data-state=won] .act{visibility:hidden}
+[data-state=won] .mw, [data-state=won] .prog, [data-state=won] .cut, [data-state=won] .pal, [data-state=won] .act, [data-screen=final] .page{visibility:hidden}
 
 /* ----- ×N: кнопки − і + ----- */
 #pop{
-  position:absolute; z-index:15; display:flex; padding:4px;
+  position:absolute; z-index:15; display:flex; padding:3px;
   background:var(--white); border:1.8px solid var(--ink);
   border-radius:var(--rb); box-shadow:2px 3.5px 0 rgba(16,29,99,.34);
 }
 #pop button{
-  width:54px; height:50px; margin:1px; font:normal 700 30px/1 var(--sans); color:var(--ink);
+  width:52px; height:48px; margin:1px; font:normal 700 30px/1 var(--sans); color:var(--ink);
   border:1.6px solid var(--ink); border-radius:var(--ra); background:var(--yellow);
 }
 #pop button:disabled{opacity:.3; border-style:dashed; background:none}
@@ -335,18 +385,19 @@ svg{display:block; overflow:visible; pointer-events:none}
 /* ----- записка вчителя: рівень пройдено ----- */
 #card{position:absolute; left:0; right:0; bottom:0; z-index:20; display:flex; padding:0 9px 8px; padding-bottom:max(8px, env(safe-area-inset-bottom))}
 .sheet{
-  position:relative; flex:1 1 auto; display:flex; flex-direction:column; padding:16px 14px 12px;
+  position:relative; flex:1 1 auto; min-width:0; display:flex; flex-direction:column; padding:16px 14px 12px;
   color:var(--deep); background-color:var(--white);
   background-image:linear-gradient(rgba(27,46,140,.16) 1px, transparent 1px); background-size:100% 26px; background-position:0 20px;
   border:1.5px solid rgba(16,29,99,.55); border-radius:2px 5px 3px 6px;
   box-shadow:3px 4px 0 rgba(16,29,99,.28); transform:rotate(-.5deg);
   animation:rise .35s cubic-bezier(.2,.9,.3,1.1);
 }
-.sheet::before{top:-8px; left:50%; width:74px; height:17px; margin-left:-37px; transform:rotate(-2deg)}
-.ch{display:flex; align-items:center; justify-content:space-between; margin-top:4px; color:var(--red)}
+.sheet::before, #qr::before{top:-8px; left:50%; width:74px; height:17px; margin-left:-37px; transform:rotate(-2deg)}
+/* зірки переходять у другий рядок, коли поруч із «Зараховано!» не вміщаються (збільшений системний шрифт) */
+.ch{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; margin-top:4px; color:var(--red)}
 .ch b{position:relative; font:italic 700 27px/1 var(--hand); transform:rotate(-4deg); padding-bottom:6px}
 .ch b svg{position:absolute; left:0; bottom:-2px; width:100%; height:7px}
-.cst{display:flex; transform:rotate(3deg)}
+.cst{display:flex; margin-left:auto; transform:rotate(3deg)}
 .cst svg{width:38px; height:38px; margin-left:2px; stroke-linejoin:round; stroke-linecap:round}
 .cst .on{animation:pop .4s backwards}
 .cst .on:nth-child(2){animation-delay:.18s; transform:translateY(-4px) rotate(8deg)}
@@ -364,6 +415,11 @@ svg{display:block; overflow:visible; pointer-events:none}
 .ca .clear{color:var(--ink); border-color:var(--ink); background:var(--white)}
 .ca .start{font-size:21px}
 
+@media (max-width:350px){  /* вузький екран: три зірки вміщаються поруч із «Зараховано!» */
+  .ch b{font-size:24px}
+  .cst svg{width:29px; height:29px}
+}
+
 /* ----- підсумкова сторінка ----- */
 #final{
   position:absolute; left:0; top:0; right:0; bottom:0; z-index:30; overflow-x:hidden; overflow-y:auto;
@@ -371,29 +427,45 @@ svg{display:block; overflow:visible; pointer-events:none}
   padding:10px 16px; padding:max(10px, env(safe-area-inset-top)) 16px max(10px, env(safe-area-inset-bottom));
 }
 #final > *{flex:0 0 auto; position:relative}
-#final::before{left:auto; right:7px}
+#final:focus{outline:none}
 .fk{font:italic 700 16px/1 var(--hand); color:var(--ink)}
 .fk small{float:right; font:italic 400 13px/1.3 var(--hand); color:var(--pencil)}
 .fr{margin:auto; padding:12px 0 6px; text-align:center}
 .fr > span{display:block; font:italic 400 15px/1 var(--hand); color:var(--pencil)}
-.fr b{
+.fr > b{
   display:inline-block; position:relative; margin-top:14px; padding:0 .32em .06em;
   font:italic 700 68px/1.05 var(--hand); font-size:clamp(60px, 21vw, 112px); color:var(--red); transform:rotate(-4deg);
 }
-.fr b svg{position:absolute; left:-3%; top:-14%; width:106%; height:132%; color:var(--red)}
-.fr b path{stroke-width:3.4; stroke-dasharray:1600; stroke-dashoffset:1600; animation:ink 1.1s .25s ease-in forwards}
+.fr > b svg{position:absolute; left:-3%; top:-14%; width:106%; height:132%; color:var(--red)}
+.fr > b path{stroke-width:3.4; stroke-dasharray:1600; stroke-dashoffset:1600; animation:ink 1.1s .25s ease-in forwards}
+/* шкала звань: поточне — жирне й підкреслене */
+.rs{margin-top:14px; font:italic 400 14px/1 var(--hand); color:var(--pencil)}
+.rs b{font-weight:700; color:var(--ink); border-bottom:2px solid var(--red); padding-bottom:1px}
 .fst{display:flex; align-items:center; justify-content:center; margin-top:12px; font:italic 700 22px/1 var(--hand); color:var(--red)}
 .fst svg{width:28px; height:28px; margin-right:6px}
 .fst small{margin-left:6px; font:italic 400 15px/1 var(--hand); color:var(--pencil)}
 #final h2{padding-top:8px; font:italic 700 17px/1 var(--hand); color:var(--ink)}
+.fr[hidden] + h2{margin-top:auto}  /* зразок підсумку на проєкторі: без звання */
 #did{list-style:none; margin-top:6px}
 #did li{position:relative; padding:3px 0 3px 26px; font:normal 600 14.5px/1.25 var(--sans)}
 #did svg{position:absolute; left:0; top:1px; width:20px; height:20px; color:var(--red)}
 #did b{font-weight:800; border-bottom:2px solid var(--red)}
 #bridge{margin:10px 0 12px; font:normal 700 15.5px/1.28 var(--sans)}
 #link{height:54px; font-size:16px; letter-spacing:.02em; text-transform:none; text-align:center; padding:0 10px}
-.fa{display:grid; grid-auto-flow:column; grid-auto-columns:1fr; grid-gap:8px; margin-top:10px}
-.fa button{height:48px; color:var(--ink); border-color:var(--ink)}
+.fa{display:grid; grid-gap:8px; margin-top:10px}
+.fa button{height:48px}
+.fa .start{font-size:17px; letter-spacing:.03em; text-transform:none}
+.fa .clear{color:var(--ink); border-color:var(--ink)}
+/* підсумок не вміщається (низький екран і три кнопки): ті самі речі з меншими відступами */
+.tight .fr{padding:2px 0 0}
+.tight .fr > b{margin-top:7px; font-size:58px}
+.tight .rs{margin-top:8px}
+.tight .fst{margin-top:6px}
+.tight #link{height:50px}
+.tight h2{padding-top:0}
+.tight #did li{padding:1px 0 1px 26px}
+.tight #bridge{margin:5px 0 7px}
+.tight .fa{grid-gap:6px; margin-top:6px}
 
 /* ----- телефон боком ----- */
 #rot{
@@ -402,7 +474,93 @@ svg{display:block; overflow:visible; pointer-events:none}
   background:var(--paper); font:italic 700 22px/1.2 var(--hand); color:var(--ink);
 }
 #rot svg{width:56px; height:56px; margin-right:14px; transform:rotate(90deg); color:var(--ink)}
-@media (orientation:landscape) and (max-height:430px){#rot{display:flex}}
+@media (orientation:landscape) and (max-height:430px) and (pointer:coarse){#rot{display:flex}}
+
+/* ----- режим ведучого (?mode=demo): розгорнутий зошит на парті, для проєктора -----
+   #book — обидві сторінки разом; скрипт збільшує його через transform:scale, тому всі розміри тут «телефонні» */
+.demo{
+  background-color:#8b6a47;
+  background-image:
+    repeating-linear-gradient(91deg, rgba(40,22,6,.17) 0, rgba(40,22,6,0) 3px, rgba(40,22,6,0) 13px),
+    linear-gradient(100deg, rgba(255,235,200,.18), rgba(40,22,6,.24));
+}
+.demo #book{
+  position:absolute; left:50%; top:50%; display:flex; border-radius:3px 6px 6px 3px;
+  box-shadow:0 0 0 1px rgba(16,29,99,.35), 0 3px 0 2px #dedac9, 6px 10px 22px rgba(20,10,0,.5);
+}
+.demo #book::after{  /* згин між сторінками */
+  content:""; position:absolute; top:0; bottom:0; left:var(--gw); width:46px; margin-left:-23px; z-index:40; pointer-events:none;
+  background:linear-gradient(90deg, rgba(16,29,99,0), rgba(16,29,99,.16) 46%, rgba(16,29,99,.36) 50%, rgba(16,29,99,.16) 54%, rgba(16,29,99,0));
+}
+.demo .app{flex:0 0 auto; width:var(--gw); max-width:none; height:100%; margin:0; box-shadow:none}
+.demo .page, .demo #final{padding-left:30px}
+.demo .app::before, .demo #final::before{right:auto; left:17px}
+.demo #rot{display:none}
+.demo .fr{padding:5px 0 4px}
+.demo .fr > b{margin-top:16px; font-size:calc(var(--gw) * .15)}
+/* дрібні підписи на проєкторі — більші й чорнилом, щоб читались з останньої парти */
+.demo .title small{font-size:14.5px; color:var(--ink)}
+.demo .memw{font-size:13px; color:var(--ink)}
+.demo .tip, .demo .cw, .demo .fr > span, .demo .fst small, .demo .fk small, .demo .rs{font-size:17px; color:var(--ink)}
+.demo #co{font-size:16px}
+.demo #final h2{font-size:20px}
+.demo #did li, .demo #bridge{font-size:17px}
+.demo .rs{margin-top:17px}
+.demo #bridge{margin:8px 0 10px}
+.demo .fa{grid-template-columns:1fr 1fr}  /* «До рівня» і «Пройти ще раз» поруч: місця вшир вистачає */
+/* вузький екран проєктора (4:3): підсумок із трьома рядками вміщається з меншими літерами */
+.demo .tight .fr > b{margin-top:10px; font-size:calc(var(--gw) * .13)}
+.demo .tight .rs{margin-top:11px}
+.demo .tight #did li, .demo .tight #bridge{font-size:15.5px}
+kbd{
+  display:inline-block; min-width:22px; margin:0 2px; padding:2px 5px 3px; text-align:center;
+  font:normal 700 12px/1.15 var(--sans); letter-spacing:0; text-transform:none; color:var(--ink); background:var(--white);
+  border:1.3px solid var(--ink); border-bottom-width:2.6px; border-radius:5px;
+}
+button > kbd{margin-left:9px}
+#side{
+  position:relative; flex:1 1 0; min-width:0; display:grid; align-content:start; grid-template-columns:100%; grid-gap:10px;
+  padding:14px 34px 14px 26px; color:var(--deep); font:italic 700 15px/1 var(--sans);
+}
+#side::before{right:17px}
+.sk{display:flex; align-items:center; justify-content:space-between; white-space:nowrap; font:italic 700 18px/1 var(--hand); color:var(--ink)}
+.sk button{height:36px; font:italic 400 16px/1 var(--hand); color:var(--ink)}
+.sk kbd{margin:0 6px 0 0}
+#lv{display:grid; grid-gap:6px}
+#lv button{min-width:0; height:46px; padding:0; font:italic 700 23px/1 var(--hand)}
+#lv button:last-child{font-size:14px}
+#lv .now{background:var(--yellow); border-width:2.8px; box-shadow:2px 3.5px 0 rgba(16,29,99,.4); transform:translateY(-3px) rotate(-3deg)}
+#side > .slip{height:44px}
+#side > .slip:disabled{opacity:.4; box-shadow:none; border-style:dashed}
+.qc{margin-top:4px; text-align:center; font:italic 700 20px/1.1 var(--hand); color:var(--ink)}
+#qr{
+  position:relative; justify-self:center; width:var(--q); height:var(--q); padding:9px; background:#fff;
+  border:1.5px solid rgba(16,29,99,.55); box-shadow:3px 4px 0 rgba(16,29,99,.28);
+  font:normal 700 15px/1.3 var(--sans);
+}
+#qr svg{width:100%; height:100%}
+/* адреса переноситься після «/» і перед «?» (скрипт ставить там <wbr>), а не посеред слова */
+#url span{white-space:nowrap}
+#url{display:block; text-align:center; font:normal 700 15px/1.25 var(--sans); word-wrap:break-word; overflow-wrap:anywhere; -webkit-user-select:text; user-select:text}
+/* шпаргалка з клавішами — жовтий стікер поверх сторінки ведучого */
+#keys{
+  position:absolute; left:14px; right:22px; top:50px; bottom:9px; z-index:5; display:grid; align-content:start;
+  grid-template-columns:auto 1fr; grid-gap:4px 9px; align-items:center;
+  padding:17px 12px 10px 14px; border-radius:1px 2px 9px 2px; font:normal 600 13px/1.2 var(--sans); transform:rotate(-.5deg); animation:pulse .25s;
+}
+#keys i{white-space:nowrap}
+#keys p{grid-column:1 / 3; font:italic 400 13px/1.2 var(--hand); color:var(--ink)}
+/* «QR на весь екран»: сторінка ведучого накриває весь зошит — великий QR, заклик і адреса для задніх парт */
+.qrf #side{
+  position:absolute; left:0; top:0; width:100%; height:100%; z-index:60; align-items:center;
+  grid-template-columns:var(--Q) minmax(0, 1fr); grid-template-rows:1fr auto 1fr; grid-template-areas:"e f" "e u" "e g"; grid-gap:24px 44px; padding:0 58px 0 38px;
+}
+.qrf .sk, .qrf #lv, .qrf #sol{display:none}
+.qrf #qr{grid-area:e; width:var(--Q); height:var(--Q)}
+.qrf .qc{grid-area:f; align-self:end; margin:0; text-align:left; font-size:50px; line-height:1.08}
+.qrf #url{grid-area:u; text-align:left; font-size:28px}
+.qrf #qb{grid-area:g; align-self:start; justify-self:start; padding:0 18px}
+.qrf #keys{left:auto; top:24px; bottom:auto; width:420px}
 
 @keyframes pulse{from{opacity:.4} to{opacity:1}}
 @keyframes blink{0%,100%{transform:none} 25%{transform:translateX(-4px) rotate(-3deg)} 75%{transform:translateX(4px) rotate(3deg)}}
@@ -426,10 +584,10 @@ svg{display:block; overflow:visible; pointer-events:none}
 @keyframes beat{to{box-shadow:2.5px 3.5px 0 var(--deep), 0 0 0 5px rgba(255,74,156,.75)}}
 @keyframes ink{to{stroke-dashoffset:0}}
 @media (prefers-reduced-motion:reduce){
-  *{animation-duration:.01s !important; animation-iteration-count:1 !important}
+  *, *::before, *::after{animation-duration:.01s !important; animation-iteration-count:1 !important}
+  #robot.hang::after{animation:none !important}
   #robot{transition-duration:.06s !important}
-  .cur, .ticks .now, .hot .br{animation:none !important}
-  #ring{transition:none}
+  .cur, .ticks .now{animation:none !important}
 }
 </style>
 </head>
@@ -513,41 +671,43 @@ svg{display:block; overflow:visible; pointer-events:none}
   </defs>
 </svg>
 
+<div id="book">
 <div class="app" id="app">
   <main class="page">
-    <header class="head">
+    <header class="head" id="hd">
       <h1 class="title"><small id="lvl"></small><span id="name"></span><svg aria-hidden="true"><use href="#uline"/></svg></h1>
-      <div class="memw" id="memw"><span>пам’ять</span><b id="mem">0 / 6</b><i class="bar" id="bar"></i></div>
+      <div class="memw" id="memw" role="group"><span>пам’ять</span><b id="mem">0 / 6</b><i class="bar" id="bar"></i></div>
       <div class="stars" id="stars" role="img"></div>
       <div class="ticks" id="ticks" role="img" hidden></div>
-      <button class="fin" id="fin" data-act="finish" hidden><span>Завершити</span></button>
+      <button class="fin" id="nx" data-act="skip" hidden><span>Далі →</span></button>
+      <button class="fin" id="fin" data-act="finish" hidden><span>Завершити гру</span></button>
     </header>
 
     <div class="board" id="board">
       <p id="cap" aria-hidden="true"></p>
-      <div id="field">
+      <div id="field" role="img">
         <div id="fg"></div>
         <div id="robot"><svg aria-hidden="true"><use href="#bot"/></svg></div>
         <div id="tally" hidden><svg aria-hidden="true"><use href="#bat"/></svg><b></b></div>
-        <span class="ann" id="a1" aria-hidden="true">старт<svg viewBox="0 0 16 16"><path class="pen thin" d="M4 1.6C3 6 4.6 10 8.4 13.4M8.8 8.6L8.6 13.6L3.8 12.8"/></svg></span>
-        <span class="ann" id="a2" aria-hidden="true">фініш<svg viewBox="0 0 16 16"><path class="pen thin" d="M3 14C7.6 13.6 10.8 10 11.6 3M7.4 6.4L11.7 2.6L14.4 7.4"/></svg></span>
-        <b id="x2" aria-hidden="true" hidden>×2</b>
+        <span class="ann" id="a1" aria-hidden="true">звідси<svg viewBox="0 0 16 16"><path class="pen thin" d="M4 1.6C3 6 4.6 10 8.4 13.4M8.8 8.6L8.6 13.6L3.8 12.8"/></svg></span>
+        <span class="ann" id="a2" aria-hidden="true">сюди<svg viewBox="0 0 16 16"><path class="pen thin" d="M3 14C7.6 13.6 10.8 10 11.6 3M7.4 6.4L11.7 2.6L14.4 7.4"/></svg></span>
+        <b id="x2" aria-hidden="true" hidden></b>
         <svg id="okm" aria-hidden="true"><use href="#tick"/></svg>
       </div>
     </div>
 
     <div class="mw">
-      <p class="msg" id="msg" aria-live="polite"></p>
+      <p class="msg" id="msg" aria-live="polite" aria-atomic="true"></p>
       <p class="msg" id="mm" aria-hidden="true"></p>
     </div>
 
     <section class="prog" id="prog" aria-label="Програма робота">
       <div id="pl"></div>
-      <div id="ring" hidden>
+      <div id="ring" aria-hidden="true" hidden>
         <svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M3.5 13C30 5 70 4 96.5 8C98.5 35 98 66 95.5 92.5C70 97 30 98 4.5 93.5C2 66 2 35 5.5 5"/></svg>
         <svg class="ptr" viewBox="0 0 14 18"><path d="M1.8 1.9C5.6 4 9.6 6.6 12.4 9C9.6 11.6 5.6 14.2 1.6 16.3C1.2 11.6 1.3 6.6 1.8 1.9Z"/></svg>
       </div>
-      <div id="bad" hidden>
+      <div id="bad" aria-hidden="true" hidden>
         <svg class="x" viewBox="0 0 100 100" preserveAspectRatio="none"><path class="pen" d="M7 13C36 38 66 63 94 89M92 10C63 37 35 64 8 91"/></svg>
         <svg class="w"><use href="#wave"/></svg>
         <b>!</b>
@@ -562,8 +722,9 @@ svg{display:block; overflow:visible; pointer-events:none}
     <section class="pal" id="pal" aria-label="Блоки"></section>
 
     <div class="act">
-      <button class="clear" data-act="clear">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="pen thin" d="M3.6 14.6L10 5.8L20.6 7.6L14.6 16.6ZM3.6 14.6L4 18.2L14.8 20.2L14.6 16.6M14.8 20.2L20.8 11.2L20.6 7.6M7.4 10L17.8 11.8"/></svg>Очистити
+      <button class="clear" id="clr" data-act="clear">
+        <svg class="er" viewBox="0 0 24 24" aria-hidden="true"><path class="pen thin" d="M3.6 14.6L10 5.8L20.6 7.6L14.6 16.6ZM3.6 14.6L4 18.2L14.8 20.2L14.6 16.6M14.8 20.2L20.8 11.2L20.6 7.6M7.4 10L17.8 11.8"/></svg>
+        <svg class="ud" viewBox="0 0 24 24" aria-hidden="true"><path class="pen" d="M8.6 4.6L3.6 9.8L9 14.6M4.2 9.8C9 9.2 15 9 18.4 11.6C21.6 14.2 20.6 19 15 19.6"/></svg><span>Очистити</span>
       </button>
       <button class="start" id="go" data-act="run"></button>
     </div>
@@ -587,24 +748,38 @@ svg{display:block; overflow:visible; pointer-events:none}
     </div>
   </div>
 
-  <section id="final" hidden>
+  <section id="final" tabindex="-1" aria-label="Підсумок" hidden>
     <p class="fk">Запрограмуй робота<small>підсумок</small></p>
     <div class="fr">
       <span>твоє звання</span>
       <b><span id="rank"></span><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="pen" d="M30 12C9 20 1 40 5 60C11 90 46 98 70 93C97 87 101 56 95 34C88 10 58 2 33 7C21 9 12 15 7 24"/></svg></b>
+      <p class="rs" id="sc" role="img"></p>
       <div class="fst" id="fst"></div>
     </div>
-    <h2>Що ти щойно робив</h2>
+    <h2 id="dh">Що ти вже вмієш</h2>
     <ul id="did"></ul>
     <p id="bridge"></p>
-    <a class="start" id="link" target="_blank" rel="noopener"></a>
+    <a class="start" id="link" rel="noopener"></a>
     <div class="fa">
-      <button class="clear" id="back" data-act="back"></button>
-      <button class="clear" data-act="replay">Пройти ще раз</button>
+      <button class="start" id="back" data-act="back"></button>
+      <button class="clear" id="rp" data-act="replay"></button>
     </div>
   </section>
 
   <div id="rot"><svg aria-hidden="true" viewBox="0 0 24 24"><path class="pen" d="M7 2.6C10.4 2.2 13.8 2.3 17 2.7C17.6 8.6 17.5 15.6 16.9 21.4C13.6 21.8 10.4 21.7 7.1 21.3C6.5 15.4 6.5 8.4 7 2.6ZM10.6 18.6L13.4 18.5"/></svg>Поверни телефон вертикально</div>
+</div>
+
+<!-- сторінка ведучого: лише з ?mode=demo -->
+<aside id="side" hidden>
+  <p class="sk">Сторінка ведучого<button data-d="keys" aria-label="Шпаргалка: клавіші"><kbd>?</kbd>клавіші</button></p>
+  <div id="lv" role="group" aria-label="Перейти на рівень"></div>
+  <button class="slip" id="sol" data-d="sol">Показати розв’язок<kbd>S</kbd></button>
+  <p class="qc">Скануй і грай на своєму телефоні</p>
+  <div id="qr" role="img" aria-label="QR-код із адресою гри"></div>
+  <b id="url"></b>
+  <button class="slip" id="qb" data-d="qr">QR на весь екран<kbd>Q</kbd></button>
+  <div class="note y" id="keys" hidden></div>
+</aside>
 </div>
 
 <script id="engine">
@@ -612,7 +787,7 @@ var RQ = (function () {
   'use strict';
 
   var DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-  var HIDDEN_RUN = 'А тепер твоя програма в кімнатах, яких ти не бачив…';
+  var HIDDEN_RUN = 'А тепер твоя програма в незнайомих кімнатах…';
 
   function c(t) { return { t: t }; }
   function rep(n, body) { return { t: 'repeat', n: n, body: body }; }
@@ -628,7 +803,7 @@ var RQ = (function () {
       ref: [c('right'), c('right'), c('down'), c('down')],
       prefill: null, hidden: [],
       text: {
-        before: 'Робот не вміє думати. Він робить рівно те, що ти написав. Склади програму і тисни Старт',
+        before: 'Робот не вміє думати. Він робить рівно те, що ти напишеш. Склади програму і тисни Старт',
         after: 'Це була твоя перша програма',
         hiddenRun: ''
       }
@@ -641,31 +816,31 @@ var RQ = (function () {
       prefill: [c('right'), c('down'), c('down'), c('down')], hidden: [],
       text: {
         before: 'Цю програму написав хтось до тебе. Вона не працює. Запусти і подивись, де саме',
-        after: 'Ти щойно знайшов і виправив баг. Програмісти роблять це щодня',
+        after: 'Баг знайдено й виправлено. Програмісти роблять це щодня',
         hiddenRun: ''
       }
     },
     {
-      id: 3, name: "Мало пам'яті", concept: 'цикл',
+      id: 3, name: 'Мало пам’яті', concept: 'цикл',
       map: ['R.....F'],
       blocks: ARROWS.concat('repeat'), limit: 3,
       ref: [rep(6, [c('right')])],
       prefill: null, hidden: [],
       text: {
-        before: "Пам'яті в робота лише на 3 блоки, а кроків шість. З'явився новий блок",
-        after: "Це цикл. Комп'ютер не втомлюється повторювати",
+        before: 'Пам’яті в робота лише на 3 блоки, а кроків шість. З’явився новий блок',
+        after: 'Це цикл. Комп’ютер не втомлюється повторювати',
         hiddenRun: ''
       }
     },
     {
-      id: 4, name: 'Сходи', concept: 'патерн у циклі',
+      id: 4, name: 'Сходи', concept: 'закономірність',
       map: ['R.###', '#..##', '##..#', '###..', '####F'],
       blocks: ARROWS.concat('repeat'), limit: 4,
       ref: [rep(4, [c('right'), c('down')])],
       prefill: null, hidden: [],
       text: {
         before: 'Знайди, що тут повторюється',
-        after: 'Побачити закономірність — половина роботи програміста',
+        after: 'Побачити закономірність\u00a0— половина роботи програміста',
         hiddenRun: ''
       }
     },
@@ -678,7 +853,7 @@ var RQ = (function () {
       hidden: [['RB.B..BF'], ['R.BBBB.F'], ['R......F']],
       text: {
         before: 'Збери всі батарейки, інакше прапорець не відкриється. Обережно: якщо робот хапає порожнечу, він зависає',
-        after: 'Ти не знав, де лежать батарейки, а програма впоралась. Для цього й потрібні умови',
+        after: 'Батарейки лежали невідомо де, а програма впоралась. Для цього й потрібні умови',
         hiddenRun: HIDDEN_RUN
       }
     },
@@ -738,14 +913,17 @@ var RQ = (function () {
     // ctx is the type of the enclosing block: '' at the top level
     function walk(nodes, path, ctx) {
       for (var i = 0; i < nodes.length && !bad; i++) {
-        var node = nodes[i], t = node.t, p = path.concat(i);
+        var node = nodes[i] || {}, t = node.t, p = path.concat(i);
         var nest = t === 'repeat' || t === 'if';
         if (level.blocks.indexOf(t) < 0) bad = { ok: false, code: 'block', path: p };
+        // a container always has an array of children, a command never has any
+        else if (nest ? !Array.isArray(node.body) : node.body !== undefined) bad = { ok: false, code: 'body', path: p };
         else if (nest && (ctx === 'if' || (ctx === 'repeat' && t === 'repeat'))) bad = { ok: false, code: 'nesting', path: p };
         else if (t === 'repeat' && !(Number.isInteger(node.n) && node.n >= 2 && node.n <= 9)) bad = { ok: false, code: 'count', path: p };
-        else if (nest) walk(node.body || [], p, t);
+        else if (nest) walk(node.body, p, t);
       }
     }
+    if (!Array.isArray(program)) return { ok: false, code: 'body', path: null };
     walk(program, [], '');
     if (bad) return bad;
     if (cost(program) > level.limit) return { ok: false, code: 'limit', path: null };
@@ -842,6 +1020,7 @@ var RQ = (function () {
 
   // ---- program editor: a pure cursor model -------------------------------
   // state = { program, cursor: { path: [indices of the enclosing containers], index } }
+  // cursor.gap is true while the cursor sits in the hole left by a removed block.
   // Every function returns a new state and never mutates its argument.
 
   function isBox(t) { return t === 'repeat' || t === 'if'; }
@@ -857,7 +1036,11 @@ var RQ = (function () {
     return (body && body[path[path.length - 1]]) || null;
   }
 
-  function at(program, path, index) { return { program: program, cursor: { path: path, index: index } }; }
+  function at(program, path, index, gap) {
+    var cursor = { path: path, index: index };
+    if (gap) cursor.gap = true;
+    return { program: program, cursor: cursor };
+  }
 
   function load(program) {
     var copy = clone(program || []);
@@ -894,21 +1077,48 @@ var RQ = (function () {
   function insert(state, type, level) {
     var code = check(state, type, level);
     if (code) return { ok: false, code: code, state: state };
-    var program = clone(state.program), cur = state.cursor, node = { t: type };
+    var program = clone(state.program), cur = state.cursor, path = cur.path.slice(), node = { t: type };
+    var body = bodyAt(program, path), box = nodeAt(program, path), i;
     if (type === 'repeat') node.n = 2;
     if (isBox(type)) node.body = [];
-    bodyAt(program, cur.path).splice(cur.index, 0, node);
-    return {
-      ok: true, code: '',
-      state: isBox(type) ? at(program, cur.path.concat(cur.index), 0) : at(program, cur.path.slice(), cur.index + 1)
-    };
+    body.splice(cur.index, 0, node);
+    if (isBox(type)) return { ok: true, code: '', state: at(program, path.concat(cur.index), 0) };
+    // a block that fills the hole left by a removal: typing goes on at the end of that container
+    i = cur.gap ? body.length : cur.index + 1;
+    // an «if» closes itself after its first command: the next block lands right after it
+    if (box && box.t === 'if' && body.length === 1) i = path.pop() + 1;
+    return { ok: true, code: '', state: at(program, path, i) };
+  }
+
+  // true when path `a` is a prefix of path `b`
+  function within(a, b) {
+    for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
   }
 
   function remove(state, path) {
     if (!nodeAt(state.program, path)) return state;
     var program = clone(state.program), parent = path.slice(0, -1), i = path[path.length - 1];
+    var cur = state.cursor, p = cur.path.slice(), d = parent.length;
     bodyAt(program, parent).splice(i, 1);
-    return at(program, parent, i);
+    // the cursor moves into the hole when the block was inside the container the cursor is in
+    // (the top level included), or when that container itself is gone
+    if (within(p, parent) || within(path, p)) return at(program, parent, i, true);
+    // a block removed elsewhere: the cursor stays in its open container, shifted indices follow
+    if (within(parent, p) && i < p[d]) p[d]--;
+    return at(program, p, cur.index, cur.gap);
+  }
+
+  // a tap on a block: a container with something inside is entered, anything else is removed
+  function tap(state, path) {
+    var node = nodeAt(state.program, path);
+    return node && node.body && node.body.length ? enter(state, path) : remove(state, path);
+  }
+
+  // puts a stored cursor [path, index, gap] back; ignored unless it points into the program
+  function place(state, cur) {
+    var path = cur && cur[0], i = cur && cur[1], body = Array.isArray(path) && path.every(Number.isInteger) ? bodyAt(state.program, path) : null;
+    return body && Number.isInteger(i) && i >= 0 && i <= body.length ? at(state.program, path.slice(), i, cur[2] === 1) : state;
   }
 
   function setCount(state, path, n) {
@@ -916,12 +1126,12 @@ var RQ = (function () {
     if (!old || old.t !== 'repeat') return state;
     var program = clone(state.program);
     nodeAt(program, path).n = Math.max(2, Math.min(9, Math.round(n) || 2));
-    return at(program, state.cursor.path.slice(), state.cursor.index);
+    return at(program, state.cursor.path.slice(), state.cursor.index, state.cursor.gap);
   }
 
   var ed = {
-    load: load, clear: clear, insert: insert, remove: remove, close: close, toEnd: toEnd,
-    setCount: setCount, check: check, enter: enter, nodeAt: nodeAt
+    load: load, clear: clear, insert: insert, remove: remove, tap: tap, close: close, toEnd: toEnd,
+    setCount: setCount, check: check, enter: enter, nodeAt: nodeAt, place: place
   };
 
   return {
@@ -930,23 +1140,132 @@ var RQ = (function () {
   };
 })();
 </script>
+<script id="qrgen">
+// QR encoder: UTF-8 bytes, EC level M, versions 1-10. RQQR(text) -> { size, get(x, y) }
+var RQQR = function (text) {
+  var s = encodeURIComponent(text).replace(/%(..)/g, (_, h) => String.fromCharCode('0x' + h)),
+    L = s.length, v = 0, X = [], G = [], D = [], R = [], o = [], best = 1 / 0,
+    n, m, f, t, e, b, k, i, j, x, y, p, c, d, g, l, r, u, z, M, out,
+    // set a function module
+    S = (x, y, d) => { if (x >= 0 && x < n && y >= 0 && y < n) m[y * n + x] = d, f[y * n + x] = 1; },
+    // finder + separator (r = 4) or alignment pattern (r = 2)
+    P = (cx, cy, r) => {
+      for (var x = -r, y; x <= r; x++) for (y = -r; y <= r; y++)
+        S(cx + x, cy + y, (r > 2 ? 11 : 5) >> Math.max(Math.abs(x), Math.abs(y)) & 1);
+    },
+    // BCH code: d plus l check bits, generator g
+    H = (d, g, l) => { for (var r = d, i = l; i--;) r = r << 1 ^ (r >> l - 1) * g; return d << l | r; },
+    // format info for mask k (level M), both copies; dark module
+    F = k => {
+      for (var d = H(k, 1335, 10) ^ 21522, i = 0, q; i < 15; i++) {
+        q = d >> i & 1;
+        if (i < 8) S(8, i + (i > 5), q), S(n - 1 - i, 8, q);
+        else S(14 - i + (i < 9), 8, q), S(8, n - 15 + i, q);
+      }
+      S(8, n - 8, 1);
+    };
+  // smallest fitting version; m = modules, f = function flags
+  for (;;) {
+    if (++v > 10) throw Error('QR: text too long');
+    n = 17 + 4 * v; m = []; f = [];
+    P(3, 3, 4); P(n - 4, 3, 4); P(3, n - 4, 4);
+    c = v > 6 ? [6, 2 * v + 8, 4 * v + 10] : v > 1 ? [6, 4 * v + 10] : [];
+    c.forEach(x => c.forEach(y => f[y * n + x] || P(x, y, 2)));
+    for (i = 8; i < n - 8; i++) S(i, 6, ~i & 1), S(6, i, ~i & 1);
+    F(0);
+    if (v > 6) for (d = H(v, 7973, 12), i = 0; i < 18; i++)
+      S(x = n - 11 + i % 3, y = i / 3 | 0, d >> i & 1), S(y, x, d >> i & 1);
+    for (t = i = 0; i < n * n; i++) t += !f[i];
+    // t codewords in b blocks, each with e EC codewords (base 36); k data codewords
+    t >>= 3; b = +'1112244455'[v - 1]; e = parseInt('AGQIOGIMMQ'[v - 1], 36); k = t - e * b;
+    if (L <= k - 2 - (v > 9)) break;
+  }
+  // mode 0100, length (< 256), bytes, terminator: a nibble shift; then pad bytes
+  d = v > 9 ? [0, L] : [L];
+  for (i = 0; i < L; i++) d.push(s.charCodeAt(i));
+  for (c = [], i = 0, x = 4; i <= d.length; x = d[i++]) c.push((x << 4 | d[i] >> 4) & 255);
+  for (i = 236; c.length < k; i ^= 253) c.push(i);
+  // GF(256) exp/log tables, generator polynomial g; a zero operand hits X[NaN], XORed as 0
+  for (i = 0, x = 1; i < 255; i++) X[i] = X[i + 255] = x, G[x] = i, x = x * 2 ^ (x > 127) * 285;
+  for (g = [1], i = 0; i < e; i++) for (g.push(0), j = i + 1; j; j--) g[j] ^= X[G[g[j - 1]] + i];
+  // blocks (the first z one byte shorter) and their Reed-Solomon remainders
+  for (i = p = 0, u = t / b | 0, z = b - t % b; i < b; i++) {
+    D.push(c.slice(p, p += u - e + (i >= z)));
+    R.push(r = Array(e).fill(0));
+    D[i].forEach(x => {
+      x ^= r.shift(); r.push(0);
+      r.forEach((_, j) => r[j] ^= X[G[x] + G[g[j + 1]]]);
+    });
+  }
+  // interleave data, then EC
+  [D, R].forEach(A => { for (i = 0; i <= u; i++) A.forEach(a => i < a.length && o.push(a[i])); });
+  // zigzag placement in column pairs, skipping the timing column
+  for (i = 0, x = n - 1; x > 0; x -= 2) {
+    if (x == 6) x--;
+    for (y = 0; y < n; y++) for (j = 0; j < 2; j++) {
+      p = (x + 1 & 2 ? y : n - 1 - y) * n + x - j;
+      if (!f[p]) m[p] = o[i >> 3] >> 7 - i % 8 & 1, i++;
+    }
+  }
+  // try the 8 masks, keep the lowest penalty
+  for (k = 0; k < 8; k++) {
+    F(k);
+    M = m.map((a, p) => {
+      var x = p % n, y = p / n | 0, q = x * y % 2 + x * y % 3;
+      return a ^ (!f[p] && ![(x + y) % 2, y % 2, x % 3, (x + y) % 3, ((x / 3 | 0) + (y / 2 | 0)) % 2, q, q % 2, ((x + y) % 2 + x * y % 3) % 2][k]);
+    });
+    // rows and columns as strings: runs of 5+, 1011101 next to 0000
+    for (c = d = i = 0; i < n; i++) for (j = 0; j < 2; j++) {
+      for (l = '', x = 0; x < n; x++) l += z = M[j ? x * n + i : i * n + x], d += z;
+      l.replace(/0{5,}|1{5,}/g, a => c += a.length - 2);
+      l.replace(/1(?=0111010000)|0(?=0001011101)/g, () => c += 40);
+    }
+    // 2x2 blocks of one colour
+    for (p = n; ++p < n * n;) c += 3 * (p % n && M[p] == M[p - 1] && M[p] == M[p - n] && M[p] == M[p - n - 1]);
+    // 10 per 5% of dark share off 50% (d counts each module twice)
+    c += (Math.abs(d - n * n) * 10 / (n * n) | 0) * 10;
+    if (c < best) best = c, out = M;
+  }
+  return { size: n, get: (x, y) => x >= 0 && x < n && !!out[y * n + x] };
+};
+// RQQRSVG(text, quiet = 4) -> '<svg ...>' string; one module = one user unit.
+var RQQRSVG = function (text, quiet) {
+  var q = RQQR(text), n = q.size, z = quiet == null ? 4 : quiet, w = n + 2 * z, d = '', x, y, r;
+  // one sub-path per horizontal run of dark modules
+  for (y = 0; y < n; y++) for (x = 0; x < n; x += r) {
+    for (r = 0; q.get(x + r, y);) r++;
+    if (r) d += 'M' + (x + z) + ' ' + (y + z) + 'h' + r + 'v1h-' + r + 'z';
+    else r = 1;
+  }
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + w + '" shape-rendering="crispEdges">' +
+    '<rect width="' + w + '" height="' + w + '" fill="#fff"/><path d="' + d + '"/></svg>';
+};
+</script>
 <script id="app">
 /* «Запрограмуй робота» — інтерфейс гри. Рушій RQ (скрипт вище) про сторінку не знає.
 
    CONFIG: linkUrl — куди веде кнопка на підсумковій сторінці ('' — кнопки нема); linkLabel — її напис;
    bridge — речення про коледж; levels — скільки рівнів увімкнено (4 — гра закінчується після четвертого);
-   stepMs — тривалість кроку робота; demoMinutes — таймер ведучого; publicUrl — адреса гри для QR
-   ('' — взяти з адресного рядка); storageKey — ключ у localStorage.
+   stepMs — тривалість кроку робота; storageKey — ключ у localStorage;
+   publicUrl — адреса гри для QR у режимі ведучого. Поки тут стоїть типова адреса, сторінка, відкрита з інтернету,
+   бере для QR адресу з адресного рядка, а відкрита з файла чи localhost — типову. Якщо вписати іншу адресу,
+   QR завжди вестиме на неї.
 
    Гачки для тестів і наступних етапів (не перейменовувати):
      body    data-screen="game|final"  data-level="1..6"  data-state="edit|run|fail|won"
              data-exam="N" — іде контрольна в кімнаті N
      блоки   палітра [data-add="up|down|left|right|repeat|take|if"]
-             у програмі [data-path="0.1.0"][data-t="тип"] — натиск прибирає блок (у «повторити» та «якщо»
-             це заголовок; увесь стікер — [data-box="шлях"]); курсор [data-cursor]; число ×N [data-count="шлях"]
-     дії     [data-act="run|clear|close|toend|dec|inc|next|again|finish|back|replay"]
+             у програмі [data-path="0.1.0"][data-t="тип"] — натиск прибирає блок; у «повторити» та «якщо»
+             це заголовок, і натиск по ньому прибирає лише порожній блок, а в непорожній ставить курсор
+             (як і натиск будь-де по стікеру [data-box="шлях"]); курсор [data-cursor]; число ×N [data-count="шлях"]
+     дії     [data-act="run|clear|close|toend|dec|inc|next|again|finish|back|replay|skip"]; «Далі →» у шапці — #nx (skip),
+             «Очистити / Спочатку / Повернути» — #clr (клас un, поки можна повернути), «Пройти ще раз» — #rp
      поле    .cell[data-x][data-y][data-c="wall|bat|flag|"]   #robot[data-x][data-y]
-     інше    #msg (aria-live)  #mem («3 / 5»)  #card  #final  #link
+             #x2 — підказка про швидкість, з класом sp — увімкнено ×2
+     шапка   #hd (клас sm — тісно)  #fin «Завершити гру» — щойно пройдено хоч один рівень
+     інше    #msg (aria-live)  #mem («3 / 5»)  #card  #final  #link  #pop (− +)
+             підсумок: #rank, #sc (шкала звань, поточне — у <b>), #fst, #dh + #did, #back, #rp
+     Після переходу між екранами (картка, «Далі», «Ще раз», підсумок) натиски 450 мс не діють.
 
    Шви для режиму ведучого — APP.go(i[, program]) відкриває рівень i (від 0); APP.load(program) кладе
    програму в редактор; APP.run() / APP.stop(); APP.finish() — підсумок; APP.fit() — перерахувати
@@ -954,11 +1273,10 @@ var RQ = (function () {
 var CONFIG = {
   linkUrl: 'https://kibit.edu.ua/koledzh/kompiuterna-inzheneriia/',
   linkLabel: 'Дізнатися про спеціальність',
-  bridge: 'Цього вчать на спеціальності «Комп\'ютерна інженерія» в коледжі КІБІТ.',
+  bridge: 'Цього вчать на спеціальності «Комп’ютерна інженерія» в коледжі КІБІТ.',
   levels: 6,
   stepMs: 350,
-  demoMinutes: 6,
-  publicUrl: '',
+  publicUrl: 'https://trilgar.github.io/robots-do-not-think/',
   storageKey: 'robot-quest'
 };
 
@@ -976,30 +1294,52 @@ var APP = (function () {
   var NAME = { up: 'крок угору', down: 'крок униз', left: 'крок ліворуч', right: 'крок праворуч', take: 'взяти батарейку', repeat: 'повторити', 'if': 'якщо тут батарейка' };
   var T = {
     wall: 'Бум. Стіна виявилась міцнішою',
-    off: 'Стоп! Далі поля зошита закінчуються',
-    take: 'Робот схопив порожнечу і завис. Батарейки тут нема',
+    off: 'Стоп! Далі зошит закінчується',
+    take: 'Робот схопив порожнечу і завис. Бери батарейку, лише якщо вона тут є',
     end: 'Програма закінчилась, а до прапорця ще йти',
+    more: 'Не доїхав. Може, повторів замало? Натисни на ×',
+    still: 'Робот не зрушив: блоки в «якщо» працюють лише там, де є батарейка',
     locked: 'Прапорець замкнений: ще лишились батарейки',
-    empty: 'Програма порожня. Додай хоч одну команду',
-    limit: 'Пам\'ять закінчилась',
-    room: 'У цій кімнаті програма зламалась. Виправ її — вона має працювати всюди',
-    nest: 'Сюди цей блок не можна. Спершу натисни «закрити»'
+    empty: 'Програма порожня. Додай хоч один блок',
+    limit: 'Пам’ять закінчилась. Натисни на блок у програмі\u00a0— він зникне',
+    nest: 'Сюди цей блок не можна. Спершу натисни «закрити»',
+    fix: '. Натисни на закреслений блок\u00a0— він зникне',
+    all: '. Програма має працювати всюди',
+    star: 'Третя зірка\u00a0— за контрольну з першої спроби',
+    over: 'Повторів було більше, ніж треба: робот зупинився на прапорці раніше',
+    fast: 'тицьни по полю\u00a0— швидше',
+    replay: 'Пройти ще раз', sure: 'Точно? Зірки зникнуть'
+  };
+  // провал у прихованій кімнаті: «Кімната 2: … . Програма має працювати всюди»
+  var TH = {
+    wall: 'робот врізався в стіну', off: 'робот виїхав за поле', take: 'робот схопив порожнечу і завис',
+    end: 'робот не доїхав до прапорця', locked: 'не всі батарейки зібрано'
   };
 
-  // lvl: індекс рівня; best: найкращі зірки; hf: чи пройдено приховані кімнати з першої спроби
+  // lvl: індекс рівня; best: найкращі зірки; hf: чи пройдено приховані кімнати з першої спроби;
+  // crash: текст помилки, поки місце аварії лишається на полі (до наступного запуску); undo: програма до «Очистити»;
+  // done: останній крок виграшного запуску вже показано; over: перемога настала до кінця повторів
   var S = {
     lvl: 0, best: [], hf: {}, tag: '', fin: 0, card: 0,
     ed: E.load([]), state: 'edit', room: 0, ticks: [], map: null, mark: null, at: null,
-    pop: null, fast: false, fresh: {}, ran: {}
+    pop: null, fast: false, fresh: {}, ran: {}, crash: '', undo: null, done: 0, over: 0, k: null
   };
-  var lv = LV[0], timer = 0, runId = 0, popAt = 0, fitKey = '', raf = 0;
+  var lv = LV[0], timer = 0, runId = 0, popAt = 0, fitKey = '', raf = 0, hh = 0;
+  var HOME = 'https://trilgar.github.io/robots-do-not-think/';  // типова CONFIG.publicUrl
+  // lockUntil: до цього моменту натиски не діють (щойно змінився екран); pd: де насправді торкнувся палець
+  var lockUntil = 0, runAt = 0, closeAt = 0, sure = 0, sureId = 0, pd = null;
+  var XS = 4;  // у скільки разів швидше йде контрольна
+  // DEMO: режим ведучого; Z: у скільки разів збільшено зошит; wide: палітра вміщається в один рядок
+  var DEMO = /[?&]mode=demo(%20|\+|\s)*(&|$)/i.test(location.search), Z = 1, wide = false;
 
   // ---------------------------------------------------------------- сховище
 
   function store() {
+    if (DEMO) return;  // ведучий нічого не зберігає і прогрес учня не чіпає
     try {
+      var c = S.ed.cursor;
       localStorage.setItem(CONFIG.storageKey, JSON.stringify({
-        v: 1, l: S.lvl, b: S.best, h: S.hf, t: S.tag, f: S.fin, c: S.card, p: S.ed.program
+        v: 1, l: S.lvl, b: S.best, h: S.hf, t: S.tag, f: S.fin, c: S.card, p: S.ed.program, k: [c.path, c.index, c.gap ? 1 : 0]
       }));
     } catch (e) { /* приватний режим: граємо без збереження */ }
   }
@@ -1009,16 +1349,16 @@ var APP = (function () {
   // повертає збережену програму поточного рівня або null
   function restore() {
     var d = null, i, p = null;
-    try { d = JSON.parse(localStorage.getItem(CONFIG.storageKey)); } catch (e) { d = null; }
+    try { d = DEMO ? null : JSON.parse(localStorage.getItem(CONFIG.storageKey)); } catch (e) { d = null; }
     if (!d || typeof d !== 'object' || d.v !== 1) d = {};
     S.tag = tagOf(d.t);
     if (!(d.l === (d.l | 0) && d.l >= 0 && d.l < N)) d = {};
     S.lvl = d.l || 0;
-    for (i = 0; i < N; i++) S.best[i] = d.b && d.b[i] >= 1 ? Math.min(d.b[i] | 0, RQ.maxStars(LV[i])) : 0;
+    for (i = 0; i < N; i++) S.best[i] = Math.max(0, Math.min(RQ.maxStars(LV[i]), Math.floor(+(d.b && d.b[i])) || 0));
     for (i = 0; i < N; i++) if (d.h && typeof d.h[LV[i].id] === 'boolean') S.hf[LV[i].id] = d.h[LV[i].id];
     S.fin = d.f ? 1 : 0;
     S.card = d.c && S.best[S.lvl] ? 1 : 0;
-    try { if (Array.isArray(d.p) && RQ.validate(d.p, LV[S.lvl]).ok) p = d.p; } catch (e) { p = null; }
+    try { if (RQ.validate(d.p, LV[S.lvl]).ok) { p = d.p; S.k = d.k; } } catch (e) { p = null; }
     try { i = tagOf(new URLSearchParams(location.search).get('s') || ''); } catch (e) { i = ''; }
     if (i) S.tag = i;
     return p;
@@ -1027,9 +1367,9 @@ var APP = (function () {
   // ---------------------------------------------------------------- дрібниці
 
   function use(id, cls) { return '<svg class="' + cls + '" aria-hidden="true"><use href="#' + id + '"/></svg>'; }
-  var BR = '<i class="br"><svg viewBox="0 0 10 100" preserveAspectRatio="none"><use href="#brace"/></svg></i>';
+  var BR = '<i class="br" aria-hidden="true"><svg viewBox="0 0 10 100" preserveAspectRatio="none"><use href="#brace"/></svg></i>';
   var BRR = BR.replace('"br"', '"br r"');
-  var CHEV = '<svg viewBox="0 0 9 22"><path class="pen" d="M1.4 8L4.6 3L7.8 7.8M1.4 14L4.6 19L7.8 14.2"/></svg>';
+  var CHEV = '<svg viewBox="0 0 9 22" aria-hidden="true"><path class="pen" d="M1.4 8L4.6 3L7.8 7.8M1.4 14L4.6 19L7.8 14.2"/></svg>';
 
   function face(t) {
     return DIR[t] ? use('arrow', 'arr ' + t) : t === 'take' ? 'взяти' : t === 'if' ? 'якщо' + use('bat', 'ico') : use('loop', 'ico') + 'повторити';
@@ -1046,15 +1386,56 @@ var APP = (function () {
 
   function say(text, kind) {
     msg.className = 'msg';
-    msg.textContent = text;
+    if (msg.textContent !== text) msg.textContent = text;  // той самий текст не озвучується вдруге
     if (kind) { void msg.offsetWidth; msg.className = 'msg ' + kind; }
   }
 
+  // звичайний текст рядка повідомлень: вступ рівня, а після аварії — її причина (до наступного запуску)
+  function base() {
+    var t = S.crash || lv.text.before;
+    if (msg.textContent === t) return;
+    if (S.crash && msg.className === 'msg err') msg.textContent = t; else say(t, S.crash ? 'err' : '');
+  }
+
+  // коротка анімація-струс: клас знімається і ставиться знову
+  function jolt(el, cls) {
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+  }
+
+  function lock() { lockUntil = Date.now() + 450; }
+
   function setState(s) {
+    var x = $('x2');
     S.state = s;
     body.setAttribute('data-state', s);
     btn.innerHTML = s === 'run' ? use('stop', '') + 'Стоп' : use('play', '') + 'Старт';
+    x.hidden = s !== 'run';
+    x.className = S.fast ? 'sp' : '';
+    x.textContent = S.fast ? '×2' : T.fast;
     hint();
+    nxt();
+  }
+
+  // «Далі →» у шапці: рівень уже зараховано, а картку сховано («Ще раз», оновлення сторінки)
+  function nxt() {
+    $('nx').hidden = !(S.best[S.lvl] > 0 && S.state !== 'run' && S.state !== 'won' && !S.room) || (S.lvl + 1 >= N && !$('fin').hidden);
+    squeeze();
+    if ($('hd').offsetHeight !== hh) fit();  // шапка змінила висоту — поле перераховується
+  }
+
+  // Шапка має вміститись в один рядок: спершу «Завершити гру» стає «Завершити», потім меншають назва рівня
+  // і проміжки (клас sm). Якщо й так тісно (дуже вузький екран), кнопки переходять у другий рядок.
+  function squeeze() {
+    var h = $('hd'), s = $('fin').firstChild;
+    h.className = 'head';
+    s.textContent = 'Завершити гру';
+    if (h.offsetHeight < 60) return;
+    s.textContent = 'Завершити';
+    if (h.offsetHeight > 60) h.className = 'head sm';
+    if (h.offsetHeight > 60) { h.className = 'head'; s.textContent = 'Завершити гру'; }  // два рядки: місця вже досить
   }
 
   // на перших двох рівнях «Старт» підморгує, поки програму жодного разу не запускали
@@ -1079,7 +1460,8 @@ var APP = (function () {
     $('ticks').setAttribute('aria-label', 'Кімнати: ' + S.ticks.filter(function (t) { return t === 1; }).length + ' з ' + n + ' пройдено');
     $('ticks').hidden = !S.room;
     $('stars').hidden = !!S.room;
-    $('fin').hidden = S.lvl < 4 || !!S.room;
+    $('fin').hidden = !passed() || !!S.room;  // підсумок зі званням доступний, щойно пройдено хоч один рівень
+    nxt();
   }
 
   // ---------------------------------------------------------------- поле
@@ -1122,7 +1504,6 @@ var APP = (function () {
     }
     fg.innerHTML = s;
     field.className = (m.batteries.length ? 'locked' : '') + (flip ? ' flip' : '');
-    field.setAttribute('aria-label', 'Поле ' + m.w + ' на ' + m.h);
     robot.style.width = 100 / m.w + '%';
     robot.style.height = 100 / m.h + '%';
     robot.className = '';
@@ -1143,6 +1524,21 @@ var APP = (function () {
     robot.setAttribute('data-y', y);
     if (on) on.classList.remove('on');
     cell(x, y).classList.add('on');
+    alt();
+  }
+
+  // опис поля словами (для читача екрана): рядок за рядком
+  function alt() {
+    var m = S.map, W = { wall: 'стіна', bat: 'батарейка', flag: 'прапорець' }, t = 'Поле ' + m.w + ' на ' + m.h + '.', x, y, c;
+    for (y = 0; y < m.h; y++) {
+      t += ' Рядок ' + (y + 1) + ':';
+      for (x = 0; x < m.w; x++) {
+        c = W[cell(x, y).getAttribute('data-c')];
+        t += (x ? ', ' : ' ') + (+robot.getAttribute('data-x') === x && +robot.getAttribute('data-y') === y ? 'робот' + (c ? ' і ' + c : '') : c || 'вільно');
+      }
+      t += '.';
+    }
+    field.setAttribute('aria-label', t);
   }
 
   function pose(cls) {
@@ -1154,17 +1550,36 @@ var APP = (function () {
   // ---------------------------------------------------------------- розміри
 
   // Клітинка зошита g, клітинка поля 2g: поле займає все вільне місце і лягає точно на клітинки сторінки.
+  // одиниця розміру блоків; мусить бути виставлена до того, як draw() міряє стікери
+  function unit() {
+    var w = app.clientWidth, h = app.clientHeight;
+    css('--u', Math.round(Math.max(48, Math.min(56, w / 7.5, h / 12.5))) + 'px');
+    css('--mf', (DEMO ? (w > 560 ? 18.5 : 16) : r1(Math.max(14.5, Math.min(17, h / 46)))) + 'px');  // на проєкторі текст завдання більший
+  }
+
+  // прокручує програму так, щоб блок (курсор, поточний чи закреслений) було видно
+  function see(el) {
+    if (!el) return;
+    var r = el.getBoundingClientRect(), b = prog.getBoundingClientRect(), d = (r.bottom - b.bottom) / Z + 9;
+    if (d > 0) prog.scrollTop += d;
+    else if ((d = (r.top - b.top) / Z - 22) < 0) prog.scrollTop += d;
+  }
+
   function fit() {
     var w = app.clientWidth, h = app.clientHeight, m = S.map, key, list, i, mh = 0, g, k, sq, bw, bh, fw, fh, fx, br, ar, top;
     if (!m || !w) return;
-    css('--u', Math.round(Math.max(48, Math.min(56, w / 7.5, h / 12.5))) + 'px');
-    css('--mf', r1(Math.max(14.5, Math.min(17, h / 46))) + 'px');
+    hh = $('hd').offsetHeight;
+    unit();
     // рядок повідомлень резервує місце під найдовший текст рівня, щоб поле не стрибало
     key = S.lvl + '/' + w + '/' + h;
     if (key !== fitKey) {
       fitKey = key;
-      list = [lv.text.before, lv.text.hiddenRun, T.wall, T.off, T.end, T.empty, T.limit, T.nest];
-      if (lv.hidden.length) list.push(T.take, T.locked, T.room);
+      list = [lv.text.before, lv.text.hiddenRun, T.wall + (lv.id < 3 ? T.fix : ''), T.off + (lv.id < 3 ? T.fix : ''), T.end, T.empty, T.limit, T.nest];
+      if (lv.blocks.indexOf('repeat') >= 0) list.push(T.more + 2);
+      if (lv.hidden.length) {
+        list.push(T.take, T.locked, T.still);
+        for (k in TH) list.push('Кімната 2: ' + TH[k] + T.all);
+      }
       for (i = 0; i < list.length; i++) {
         mm.className = 'msg' + (i > 1 ? ' err' : '');
         mm.textContent = list[i];
@@ -1173,6 +1588,8 @@ var APP = (function () {
       mm.textContent = '';
       msg.style.minHeight = mh + 'px';
     }
+    // поле не стискається менше розумного: далі поступається програма (вона прокручується)
+    css('--bm', Math.min(140, Math.round(h * .28), Math.floor(Math.min((w - 8) / (m.w * 2 + 2), 46)) * 2 * m.h + 56) + 'px');
     bw = board.clientWidth;
     bh = board.clientHeight;
     g = Math.max(6, Math.floor(Math.min((w - 8) / (m.w * 2 + 2), (bh - 4) / (m.h * 2), 46)));
@@ -1185,21 +1602,24 @@ var APP = (function () {
     ar = app.getBoundingClientRect();
     fx = Math.round((w - fw) / 2);
     top = Math.round((bh - fh) / 2);
-    field.style.cssText = 'left:' + (fx - (br.left - ar.left)) + 'px;top:' + top + 'px;width:' + fw + 'px;height:' + fh + 'px';
+    field.style.cssText = 'left:' + (fx - (br.left - ar.left) / Z) + 'px;top:' + top + 'px;width:' + fw + 'px;height:' + fh + 'px';
     css('--g', sq + 'px');
     css('--fx', fx + 'px');
-    css('--fy', Math.round(br.top - ar.top + top) + 'px');
-    css('--mx', Math.min(fx + fw + sq * (k > 1 ? 2 : 1), w - 7) + 'px');
+    css('--fy', Math.round((br.top - ar.top) / Z + top) + 'px');
     board.className = 'board ' + (top >= 26 ? 'hi' : 'lo') + (top >= 62 ? ' cap' : '');
+    see(S.mark != null ? q('[data-path="' + S.mark + '"]') : ring.hidden ? q('[data-cursor]') : S.at);
     if (!ring.hidden) over(ring, S.at, 6);
     if (S.mark != null) over(bad, q('[data-path="' + S.mark + '"]'), 2);
     placePop();
-    if (!card.hidden) card.style.minHeight = h - msg.parentNode.offsetTop + 4 + 'px';
+    if (!card.hidden) card.style.minHeight = h - msg.parentNode.offsetTop - 6 + 'px';  // скотч записки не закриває нижній ряд поля
   }
 
   function resized() {
-    if (!(W.CSS && CSS.supports && CSS.supports('height', '100dvh'))) css('--ih', W.innerHeight + 'px');
+    if (DEMO) stage();
+    else if (!(W.CSS && CSS.supports && CSS.supports('height', '100dvh'))) css('--ih', W.innerHeight + 'px');
+    squeeze();
     fit();
+    tight();
   }
 
   // ---------------------------------------------------------------- програма
@@ -1214,7 +1634,8 @@ var APP = (function () {
   }
 
   function blockHtml(n, path) {
-    var p = path.join('.'), t = n.t, open = S.ed.cursor.path.join('.') === p ? ' open' : '', rm = '. Натисни, щоб прибрати">';
+    var p = path.join('.'), t = n.t, open = S.ed.cursor.path.join('.') === p ? ' open' : '';
+    var rm = (n.body && n.body.length ? '. Натисни, щоб додавати всередину">' : '. Натисни, щоб прибрати">');
     if (t === 'repeat') {
       return '<div class="note y rep' + open + '" data-box="' + p + '"><div class="rh">' +
         '<button class="rl" data-path="' + p + '" data-t="repeat" aria-label="повторити' + rm + 'повторити</button>' +
@@ -1230,7 +1651,8 @@ var APP = (function () {
   }
 
   function draw() {
-    var e = S.ed, top = !e.cursor.path.length, cost = RQ.cost(e.program), h = '', i, a, t, code, el, right;
+    var e = S.ed, top = !e.cursor.path.length, cost = RQ.cost(e.program), h = '', i, a, t, code, el, right, box;
+    unit();
     pl.innerHTML = bodyHtml(e.program, []) + (e.program.length ? '' : '<span class="tip">← тут буде твоя програма</span>') +
       (top && e.cursor.index < e.program.length ? '<button class="gh" data-act="toend" aria-label="Додавати в кінець програми">+</button>' : '');
     // стікер обгортає свої блоки щільно, щоб курсор після нього лишався в тому ж рядку
@@ -1243,7 +1665,12 @@ var APP = (function () {
     for (i = 0; i < lv.limit; i++) h += i < cost ? '<i class="on"></i>' : '<i></i>';
     $('bar').innerHTML = h;
     $('memw').className = 'memw' + (cost >= lv.limit ? ' full' : '');
-    $('memw').setAttribute('aria-label', 'Пам\'ять: використано ' + cost + ' з ' + lv.limit);
+    $('memw').setAttribute('aria-label', 'Пам’ять: використано ' + cost + ' з ' + lv.limit);
+    pl.classList.toggle('full', cost >= lv.limit);
+    // «Очистити»: на рівні з готовою програмою повертає її («Спочатку»); одразу після стирання — «Повернути»
+    a = $('clr');
+    a.className = S.undo ? 'clear un' : 'clear';
+    a.lastElementChild.textContent = S.undo ? 'Повернути' : lv.prefill ? 'Спочатку' : 'Очистити';
     a = pal.querySelectorAll('button');
     for (i = 0; i < a.length; i++) {
       t = a[i].getAttribute('data-add');
@@ -1253,8 +1680,10 @@ var APP = (function () {
         a[i].setAttribute('aria-disabled', code === 'nesting');
         a[i].classList.toggle('new', !!S.fresh[t]);
       } else {
+        // «закрити» потрібна, лише щоб вийти з «повторити»; виділяється там, де це може знадобитись
+        box = E.nodeAt(e.program, e.cursor.path);
         a[i].disabled = top;
-        a[i].classList.toggle('hot', !top);
+        a[i].classList.toggle('hot', !top && box.t === 'repeat' && box.body.length > 0 && cost < lv.limit && lv.blocks.indexOf('if') >= 0);
       }
     }
     hint();
@@ -1264,51 +1693,79 @@ var APP = (function () {
   function palette() {
     var has = function (t) { return lv.blocks.indexOf(t) >= 0; };
     var a = ['up', 'down', 'left', 'right', 'take'].filter(has), b = ['repeat', 'if'].filter(has);
+    var one = wide && b.length;  // широка сторінка ведучого: усі блоки в один рядок, поле більше
     function row(list, close) {
-      var cols = list.map(function (t) { return t === 'repeat' ? '1.35fr' : t === 'take' ? '1.3fr' : '1fr'; });
+      var cols = list.map(function (t) { return t === 'repeat' ? (one ? '2.7fr' : '1.35fr') : t === 'take' ? '1.3fr' : one && t === 'if' ? '1.75fr' : '1fr'; });
       var h = list.map(function (t) {
         return '<button class="' + (t === 'repeat' ? 'note y' : t === 'if' ? 'note gn' : 'slip') + '" data-add="' + t + '" aria-label="' + NAME[t] + '">' + face(t) + '</button>';
       }).join('');
-      if (close) { cols.push('1fr'); h += '<button class="slip" data-act="close" aria-label="закрити блок">закрити' + BRR + '</button>'; }
+      if (close) { cols.push(one ? '1.85fr' : '1fr'); h += '<button class="slip" data-act="close" aria-label="закрити блок">закрити' + BRR + '</button>'; }
       return '<div class="row" style="grid-template-columns:' + cols.join(' ') + '">' + h + '</div>';
     }
-    pal.innerHTML = row(a) + (b.length ? row(b, 1) : '');
-    prog.className = b.length ? 'prog' : 'prog one';
+    pal.innerHTML = one ? row(a.concat(b), 1) : row(a) + (b.length ? row(b, 1) : '');
+    prog.classList.toggle('one', !b.length);
   }
 
   // будь-яка дія редактора проходить тут
-  function edit(next, keepPop) {
+  function edit(next, keepPop, keepUndo) {
     if (S.state === 'run' || S.state === 'won' || next === S.ed) return;
     var changed = next.program !== S.ed.program;
     S.ed = next;
     if (!keepPop) S.pop = null;
     if (changed) {
-      if (S.state !== 'edit') reset();
-      say(lv.text.before);
-      store();
+      if (!keepUndo) S.undo = null;
+      // місце аварії (робот, кімната, текст помилки) лишається до наступного запуску; зникає лише хрестик
+      if (S.state === 'fail') { S.mark = null; bad.hidden = true; setState('edit'); }
+      base();
     }
+    store();
     draw();
   }
 
   function add(t) {
     var r = E.insert(S.ed, t, lv);
-    if (r.ok) { delete S.fresh[t]; return edit(r.state); }
+    if (r.ok) {
+      delete S.fresh[t];
+      // число повторів майже завжди треба змінити: віконце − + відкривається одразу
+      if (t === 'repeat') S.pop = r.state.cursor.path.join('.');
+      return edit(r.state, t === 'repeat');
+    }
     say(r.code === 'limit' ? T.limit : T.nest, 'err');
-    if (r.code === 'limit') { $('memw').classList.remove('blink'); void msg.offsetWidth; $('memw').classList.add('blink'); }
+    jolt(pl, 'shk');
+    if (r.code === 'limit') jolt($('memw'), 'blink');
   }
 
   // ---------------------------------------------------------------- ×N
 
+  // Віконце − + стає праворуч від числа, під блоками свого стікера (вони на цей час піднімаються): так воно
+  // не закриває ні напис, ні блоки, ні палітру. Якщо там зайнято (блоки у два рядки) — над стікером.
   function placePop() {
-    var chip = S.pop != null && q('[data-count="' + S.pop + '"]'), r, a, x, y, n;
+    var chip = S.pop != null && q('[data-count="' + S.pop + '"]'), a = app.getBoundingClientRect(), b = prog.getBoundingClientRect();
+    var r, o, x, y, w, h, n, i, els, hit, box = q('.pe');
+    if (box) box.classList.remove('pe');
+    r = chip && chip.getBoundingClientRect();
+    if (chip && (r.bottom < b.top + 14 || r.top > b.bottom - 4)) chip = null;  // число прокрутилось за край
     pop.hidden = !chip;
     if (!chip) { S.pop = null; return; }
-    r = chip.getBoundingClientRect();
-    a = app.getBoundingClientRect();
-    x = r.left + r.width / 2 - pop.offsetWidth / 2 - a.left;
-    y = r.top - a.top - pop.offsetHeight - 3;
-    if (y < 2) y = r.bottom - a.top + 3;
-    pop.style.left = Math.max(4, Math.min(a.width - pop.offsetWidth - 4, x)) + 'px';
+    box = chip.parentNode.parentNode;
+    box.classList.add('pe');
+    w = pop.offsetWidth;
+    h = pop.offsetHeight;
+    x = (r.right - a.left) / Z + 5;
+    y = Math.min((pal.getBoundingClientRect().top - a.top) / Z - 2, (r.bottom - a.top) / Z + 12) - h;
+    hit = x + w > a.width / Z - 4;
+    for (els = pl.querySelectorAll('.slip, .rl, .il'), i = 0; i < els.length && !hit; i++) {
+      o = els[i].getBoundingClientRect();
+      hit = els[i] !== chip && (o.left - a.left) / Z < x + w - 1 && (o.right - a.left) / Z > x + 1 &&
+        (o.top - a.top) / Z < y + h - 1 && (o.bottom - a.top) / Z > y + 1;
+    }
+    if (hit) {
+      box.classList.remove('pe');
+      o = box.getBoundingClientRect();
+      x = Math.max(4, (o.left - a.left) / Z);
+      y = (Math.max(o.top, b.top + 14) - a.top) / Z - h - 2;
+    }
+    pop.style.left = x + 'px';
     pop.style.top = y + 'px';
     n = E.nodeAt(S.ed.program, toPath(S.pop)).n;
     pop.firstElementChild.disabled = n <= 2;
@@ -1338,10 +1795,10 @@ var APP = (function () {
     o.hidden = !el;
     if (!el) return;
     var r = el.getBoundingClientRect(), b = prog.getBoundingClientRect();
-    o.style.left = r.left - b.left - pad + 'px';
-    o.style.top = r.top - b.top - pad + 'px';
-    o.style.width = r.width + pad * 2 + 'px';
-    o.style.height = r.height + pad * 2 + 'px';
+    o.style.left = (r.left - b.left) / Z + prog.scrollLeft - pad + 'px';
+    o.style.top = (r.top - b.top) / Z + prog.scrollTop - pad + 'px';
+    o.style.width = r.width / Z + pad * 2 + 'px';
+    o.style.height = r.height / Z + pad * 2 + 'px';
   }
 
   function point(p, kind) {
@@ -1352,6 +1809,7 @@ var APP = (function () {
       if (b) b.classList.add('tr');
     }
     S.at = kind === 'loop' ? q('[data-box="' + p + '"] .rh') : q('[data-path="' + p + '"]');
+    see(S.at);
     over(ring, S.at, 6);
   }
 
@@ -1367,7 +1825,7 @@ var APP = (function () {
     }
     if (k === 'if') {
       el = q('[data-path="' + p + '"] .ifm');
-      if (el) { el.innerHTML = use(st.ok ? 'tick' : 'cross', ''); el.className = 'ifm'; void el.offsetWidth; el.className = 'ifm go' + (st.ok ? '' : ' x'); }
+      if (el) { el.textContent = st.ok ? 'так' : 'ні'; el.className = 'ifm'; void el.offsetWidth; el.className = 'ifm go' + (st.ok ? '' : ' x'); }
       return d * .7;
     }
     if (k === 'take') {
@@ -1378,7 +1836,7 @@ var APP = (function () {
       c.style.zIndex = 5;
       c.setAttribute('data-c', '');
       b.style.transition = 'transform ' + d * .8 + 'ms ease-in, opacity ' + d * .8 + 'ms ease-in';
-      b.style.transform = 'translate(' + (t.left + 10 - r.left - r.width / 2) + 'px,' + (t.top + 10 - r.top - r.height / 2) + 'px) scale(.4)';
+      b.style.transform = 'translate(' + ((t.left - r.left - r.width / 2) / Z + 10) + 'px,' + ((t.top - r.top - r.height / 2) / Z + 10) + 'px) scale(.4)';
       b.style.opacity = 0;
       tally.lastChild.textContent = S.map.batteries.length - st.left + '/' + S.map.batteries.length;
       if (!st.left) field.classList.remove('locked');
@@ -1392,49 +1850,65 @@ var APP = (function () {
     return d * 1.3;
   }
 
-  function play(res, speed, done) {
-    var i = 0;
+  // last: це остання кімната запуску — після її фінішу «Стоп» уже не скасовує перемогу
+  function play(res, speed, last, done) {
+    var i = 0, won = res.status === 'win';
     (function next() {
       if (i < res.steps.length) return wait(step(res.steps[i++], speed), next);
-      if (res.status === 'win') pose('win');
-      wait(res.status === 'win' ? 450 : 60, function () { done(res); });
+      if (won) { pose('win'); S.done = last; }
+      wait(!won ? 60 : speed > 1 ? 150 : 450, function () { done(res); });
     })();
   }
 
   // поле на початок, позначки геть
   function reset() {
     halt();
-    S.room = 0;
+    S.room = S.done = 0;
     S.ticks = [];
     S.mark = S.at = null;
-    S.fast = false;
+    S.crash = '';
     ring.hidden = bad.hidden = true;
-    $('x2').hidden = true;
+    $('okm').setAttribute('class', '');
     room(lv.map);
     head();
     setState('edit');
   }
 
   function fail(res, hidden) {
-    var s = res.status, last = res.steps[res.steps.length - 1], t = T[s], m = S.map, d, c;
+    var s = res.status, st = res.steps, last = st[st.length - 1], t = s, m = S.map, d, i, lp, mv, ifs, a;
     if (s === 'wall') {
       d = DIR[last.dir];
-      if (last.x + d[0] < 0 || last.y + d[1] < 0 || last.x + d[0] >= m.w || last.y + d[1] >= m.h) t = T.off;
+      if (last.x + d[0] < 0 || last.y + d[1] < 0 || last.x + d[0] >= m.w || last.y + d[1] >= m.h) t = 'off';
     }
+    for (i = 0; i < st.length; i++) {
+      if (st[i].kind === 'loop') lp = st[i];
+      mv = mv || st[i].kind === 'move';
+      ifs = ifs || st[i].kind === 'if';
+    }
+    if (hidden) t = 'Кімната ' + S.room + ': ' + TH[t] + T.all;
+    else if (s === 'end' && !mv && ifs) t = T.still;
+    else if (s === 'end' && mv && lp && lp.of < 9) t = T.more + lp.of;
+    else t = T[t];
+    S.crash = t;
+    S.at = null;
+    S.mark = res.failPath ? res.failPath.join('.') : null;
     ring.hidden = true;
-    if (res.failPath) {
-      S.mark = res.failPath.join('.');
-      over(bad, q('[data-path="' + S.mark + '"]'), 2);
-    } else {
+    if (!res.failPath) {
       pose('shrug');
-      if (s === 'locked') { c = cell(m.flag.x, m.flag.y); c.classList.remove('deny'); void c.offsetWidth; c.classList.add('deny'); }
+      if (s === 'locked') jolt(cell(m.flag.x, m.flag.y), 'deny');
     }
+    // батарейки, що лишились на полі: ось чому прапорець не відкрився
+    if (s !== 'take') for (a = fg.querySelectorAll('[data-c=bat]'), i = 0; i < a.length; i++) jolt(a[i], 'deny');
     setState('fail');
-    say(hidden ? T.room : t, 'err');
+    draw();  // числа ×N знову на плашках, позначки «так / ні» зникають; хрестик стає за остаточною розкладкою
+    say(t + (res.failPath && !hidden && lv.id < 3 ? T.fix : ''), 'err');
+    if (lp && t.indexOf(T.more) === 0) jolt(q('[data-count="' + lp.path.join('.') + '"]'), 'shk');
   }
 
   function win() {
-    var n = RQ.stars({
+    var n;
+    if (lv.hidden.length && S.hf[lv.id] === undefined) S.hf[lv.id] = true;
+    n = RQ.stars({
       passed: true, cost: RQ.cost(S.ed.program), refCost: RQ.cost(lv.ref),
       hasHidden: lv.hidden.length > 0, hiddenFirstTry: S.hf[lv.id] === true
     });
@@ -1455,8 +1929,11 @@ var APP = (function () {
     $('ct').textContent = lv.text.after;
     $('cl').textContent = lv.id < LV.length ? 'нове слово:' : 'підсумок:';
     $('cw').textContent = lv.concept;
-    $('co').textContent = c > r ? 'Можна коротше — спробуй у ' + r + (r < 5 ? ' блоки' : ' блоків') : '';
+    // один рядок підказки: коротше → чому немає третьої зірки → повторів було забагато
+    $('co').textContent = c > r ? 'Можна коротше\u00a0— спробуй у ' + r + (r < 5 ? ' блоки' : ' блоків')
+      : lv.hidden.length && S.hf[lv.id] === false ? T.star : S.over ? T.over : '';
     card.hidden = false;
+    lock();
     fit();
   }
 
@@ -1464,20 +1941,24 @@ var APP = (function () {
   function exam(j, i) {
     if (i >= lv.hidden.length) return win();
     field.classList.add('out');  // стара сторінка перегортається
-    wait(200, function () {
+    wait(150, function () {
       S.room = i + 2;
       room(lv.hidden[i], 1);
       head();
-      wait(480, function () {
-        play(j.hidden[i], 2, function (res) {
+      wait(250, function () {
+        play(j.hidden[i], XS, i + 1 === lv.hidden.length, function (res) {
           var ok = res.status === 'win', m = $('okm');
           S.ticks[i + 1] = ok ? 1 : 2;
           head();
-          if (!ok) return fail(res, 1);
+          if (!ok) {
+            // третя зірка — лише якщо контрольну пройдено з першої спроби
+            if (S.hf[lv.id] === undefined) { S.hf[lv.id] = false; store(); }
+            return fail(res, 1);
+          }
           m.setAttribute('class', '');
           void m.getBoundingClientRect();
           m.setAttribute('class', 'go');
-          wait(450, function () { exam(j, i + 1); });
+          wait(200, function () { exam(j, i + 1); });
         });
       });
     });
@@ -1485,31 +1966,35 @@ var APP = (function () {
 
   function run() {
     var j;
-    if (S.state === 'run') return stop();
+    // подвійний дотик по «Старт» не має одразу ж зупиняти запуск
+    if (S.state === 'run') return Date.now() - runAt < 500 ? 0 : stop();
     if (S.state === 'won' || S.fin) return;
-    S.pop = null;
-    if (!S.ed.program.length) { placePop(); return say(T.empty, 'err'); }
+    S.pop = S.undo = null;
+    if (!S.ed.program.length) { draw(); return say(T.empty, 'err'); }
     j = RQ.judge(S.ed.program, lv);
     if (!j.valid.ok) return say(T.limit, 'err');
     reset();
     draw();
     S.ran[lv.id] = 1;
+    runAt = Date.now();
     setState('run');
     say(lv.text.before);
-    play(j.visible, 1, function (res) {
+    play(j.visible, 1, !lv.hidden.length, function (res) {
+      var i, lp;
       if (res.status !== 'win') return fail(res);
+      for (i = 0; i < res.steps.length; i++) if (res.steps[i].kind === 'loop') lp = res.steps[i];
+      S.over = lp && lp.iter < lp.of ? 1 : 0;
       if (!lv.hidden.length) return win();
-      if (S.hf[lv.id] === undefined) { S.hf[lv.id] = j.passed; store(); }
       S.room = 1;
       S.ticks = [1];
       head();
       say(lv.text.hiddenRun);
-      wait(1200, function () { exam(j, 0); });
+      wait(450, function () { exam(j, 0); });
     });
   }
 
   function stop() {
-    if (S.state === 'won') return;
+    if (S.state === 'won' || S.done) return;
     reset();
     draw();
     say(lv.text.before);
@@ -1517,20 +2002,47 @@ var APP = (function () {
 
   // ---------------------------------------------------------------- рівні та підсумок
 
+  // гра під підсумком невидима і недосяжна з клавіатури (visibility), картка рівня на цей час схована
   function screen(name) {
+    var fin = name === 'final';
     body.setAttribute('data-screen', name);
-    $('final').hidden = name !== 'final';
+    $('final').hidden = !fin;
+    if (fin) card.hidden = true;
+    tight();
+    if (DEMO) mark();
+    else if (fin) $('final').focus();
   }
 
-  function go(i, program) {
+  // Звання з овалом має вміститись у ширину екрана (найдовше — «Стажер»): шрифт меншає, доки не стане.
+  // Підсумок має вміщатися без прокрутки; коли ні — вмикаються менші відступи.
+  function tight() {
+    var f = $('final'), b = $('rank').parentNode, s;
+    if (f.hidden) return;
+    f.className = '';
+    width();
+    if (f.scrollHeight > f.clientHeight + 1) {
+      f.className = 'tight';
+      width();
+    }
+    // звання з овалом не ширше за екран: розмір літер зменшується, поки не вміститься
+    function width() {
+      b.style.fontSize = '';
+      for (s = parseFloat(getComputedStyle(b).fontSize); s > 40 && b.offsetWidth * 1.06 > f.clientWidth - 30; s -= 3) b.style.fontSize = s - 3 + 'px';
+    }
+  }
+
+  function go(i, program, cursor) {
     i = Math.max(0, Math.min(N - 1, i | 0));
     S.lvl = i;
     lv = LV[i];
-    S.fin = S.card = 0;
-    S.pop = null;
+    S.fin = S.card = S.over = 0;
+    S.pop = S.undo = null;
+    S.fast = false;
     S.fresh = {};
     lv.blocks.forEach(function (t) { if (i && LV[i - 1].blocks.indexOf(t) < 0) S.fresh[t] = 1; });
-    S.ed = E.load(program || lv.prefill || []);
+    S.ed = E.place(E.load(program || lv.prefill || []), cursor);
+    // «нове!» — лише на блоках, яких у програмі ще немає
+    (function seen(a) { a.forEach(function (n) { delete S.fresh[n.t]; if (n.body) seen(n.body); }); })(S.ed.program);
     body.setAttribute('data-level', lv.id);
     card.hidden = true;
     screen('game');
@@ -1545,82 +2057,145 @@ var APP = (function () {
     if (S.state === 'won') { card.hidden = true; S.card = 0; }
     reset();
     S.ed = E.load(program);
-    S.pop = null;
+    S.pop = S.undo = null;
     say(lv.text.before);
     draw();
     store();
   }
 
   function finish() {
-    var p = passed(), tot = 0, max = 0, h = '', i, url = CONFIG.linkUrl;
-    var loops = S.best[2] || S.best[3], conds = S.best[4] || S.best[5];
-    function li(what, term) { h += '<li>' + use('tick', '') + what + ' — це <b>' + term + '</b></li>'; }
+    var p = passed(), tot = 0, max = 0, h = '', i, url = CONFIG.linkUrl, rk = RQ.rank(p) || 'Стажер', sc = [];
+    // ведучий відкрив підсумок, нічого не пройшовши: на проєкторі зразок підсумку — усі рядки, без звання і зірок
+    var smp = DEMO && !p;
+    function got(i) { return smp ? i < N : S.best[i] > 0; }
+    var loops = got(2) || got(3), conds = got(4) || got(5);
+    function li(what, term) { h += '<li>' + use('tick', '') + what + '\u00a0— це <b>' + term + '</b></li>'; }
     if (S.state === 'run') { reset(); draw(); say(lv.text.before); }
     for (i = 0; i < N; i++) { tot += S.best[i]; max += RQ.maxStars(LV[i]); }
     S.fin = 1;
     S.pop = null;
     placePop();
-    $('rank').textContent = RQ.rank(p) || 'Стажер';
+    $('rank').textContent = rk;
+    $('rank').parentNode.parentNode.hidden = smp;
+    // шкала звань: які бувають (при цій кількості рівнів) і де серед них твоє
+    for (i = 1; i <= N; i++) if (sc.indexOf(RQ.rank(i)) < 0) sc.push(RQ.rank(i));
+    $('sc').innerHTML = sc.map(function (r) { return r === rk ? '<b>' + r + '</b>' : r; }).join(' → ');
+    $('sc').setAttribute('aria-label', 'Звання від першого до найвищого: ' + sc.join(', ') + '. Твоє звання: ' + rk);
+    $('sc').hidden = sc.length < 2;
     $('fst').innerHTML = use('star', 'on') + tot + '<small>з ' + max + ' зірок · рівнів: ' + p + ' з ' + N + '</small>';
-    if (p) li('Писав програми' + (loops && conds ? ' з циклами й умовами' : loops ? ' з циклами' : conds ? ' з умовами' : ''), 'програмування');
-    if (S.best[1]) li('Шукав і виправляв помилку', 'налагодження');
-    if (S.best[4]) li('Перевіряв програму в невідомих умовах', 'тестування');
+    if (p || smp) li('Писати програми' + (loops && conds ? ' з циклами й умовами' : loops ? ' з циклами' : conds ? ' з умовами' : ''), 'програмування');
+    if (got(1)) li('Шукати й виправляти помилки', 'налагодження');
+    if (got(4)) li('Перевіряти програму в незнайомих кімнатах', 'тестування');
     $('did').innerHTML = h;
+    $('dh').hidden = !h;  // заголовок без списку не показується
     $('bridge').textContent = CONFIG.bridge;
-    if (url && S.tag) url += (url.indexOf('?') < 0 ? '?' : '&') + 'utm_source=robot_quest&utm_medium=qr&utm_content=school_' + S.tag;
+    // мітка школи стає перед #фрагментом адреси, якщо він є
+    if (url && S.tag) url = url.replace(/(#.*)?$/, (url.split('#')[0].indexOf('?') < 0 ? '?' : '&') + 'utm_source=robot_quest&utm_medium=qr&utm_content=school_' + S.tag + '$1');
     $('link').hidden = !url;
     $('link').href = url || '#';
     $('link').textContent = CONFIG.linkLabel;
     $('back').hidden = p >= N;
     $('back').textContent = '← До рівня ' + lv.id;
+    unsure();
     screen('final');
     store();
   }
 
+  // «Пройти ще раз» стирає всі зірки, тому спрацьовує лише з другого натиску (напис на 3 с — запитання)
+  function unsure() {
+    clearTimeout(sureId);
+    sure = 0;
+    $('rp').textContent = T.replay;
+  }
+
   var ACT = {
     run: run,
-    clear: function () { edit(E.clear(S.ed)); },
+    // «Очистити» можна один раз повернути; на рівні з готовою програмою кнопка повертає її початковий вигляд
+    clear: function () {
+      var was = S.ed, to = S.undo || (lv.prefill ? E.load(lv.prefill) : E.clear(was));
+      if (S.state === 'run' || S.state === 'won') return;
+      if (!S.undo && JSON.stringify(to.program) === JSON.stringify(was.program)) return edit(E.toEnd(was));
+      S.undo = S.undo ? null : was;
+      edit(to, 0, 1);
+    },
     close: function () { edit(E.close(S.ed)); },
     toend: function () { edit(E.toEnd(S.ed)); },
     dec: function () { count(-1); },
     inc: function () { count(1); },
     again: function () { card.hidden = true; S.card = 0; reset(); draw(); say(lv.text.before); store(); },
     next: function () { if (S.lvl + 1 < N) go(S.lvl + 1); else finish(); },
+    skip: function () { ACT.next(); },
     finish: finish,
-    back: function () { S.fin = 0; screen('game'); fit(); store(); },
-    replay: function () { for (var i = 0; i < N; i++) S.best[i] = 0; S.hf = {}; S.ran = {}; go(0); }
+    back: function () { S.fin = 0; screen('game'); card.hidden = S.state !== 'won'; fit(); store(); },
+    replay: function () {
+      if (Date.now() > sure) {
+        sure = Date.now() + 3000;
+        $('rp').textContent = T.sure;
+        clearTimeout(sureId);
+        sureId = setTimeout(unsure, 3000);
+        return;
+      }
+      for (var i = 0; i < N; i++) S.best[i] = 0;
+      S.hf = {};
+      S.ran = {};
+      go(0);
+    }
   };
+  var LOCK = { next: 1, skip: 1, again: 1, finish: 1, back: 1, replay: 1 };
 
   // ---------------------------------------------------------------- події
 
+  // Браузер «підтягує» дотик до найближчої кнопки. У програмі й біля кнопок дій промах не має нічого стирати,
+  // тому там діє те, що лежить точно під пальцем (координати pointerdown), а не те, що вибрав браузер.
+  var ZONE = '#prog, .act, .ca, .fa';
+
   app.addEventListener('click', function (ev) {
-    var t = ev.target, b = t.closest('button'), a, late = Date.now() - popAt < 350;
+    var t = ev.target, now = Date.now(), late = now - popAt < 350, p = pd, r, b, a;
+    pd = null;
+    if (now < lockUntil) return;
+    if (p && now - p.t < 1500 && (r = D.elementFromPoint(p.x, p.y)) && app.contains(r) && (t.closest(ZONE) || r.closest(ZONE))) t = r;
+    else p = null;
+    b = t.closest('button');
+    // шов між «Ще раз» і «Далі» — це «Далі»
+    if (!b && p && t.className === 'ca' && p.y > t.lastElementChild.getBoundingClientRect().top) b = t.lastElementChild;
     if (b && (a = b.getAttribute('data-act'))) {
       if (a === 'toend' && late) return;
+      if (a === 'close') { if (now - closeAt < 400) return; closeAt = now; }  // подвійний дотик закриває лише один блок
+      if (LOCK[a]) lock();
       return ACT[a] && ACT[a]();
     }
     if (b && (a = b.getAttribute('data-add'))) return S.state === 'run' || add(a);
     if (t.closest('#prog')) {
       if (S.state === 'run' || late) return;
       if ((b = t.closest('[data-count]'))) { a = b.getAttribute('data-count'); S.pop = S.pop === a ? null : a; return placePop(); }
-      if ((b = t.closest('[data-path]'))) return edit(E.remove(S.ed, toPath(b.getAttribute('data-path'))));
-      if ((b = t.closest('[data-box]'))) return edit(E.enter(S.ed, toPath(b.getAttribute('data-box'))));
-      return edit(E.toEnd(S.ed));
+      // блок зник або курсор перейшов в інший блок — усе зсунулось: другий дотик у ту саму точку нічого не чіпає
+      a = S.ed;
+      if ((b = t.closest('[data-path]'))) edit(E.tap(a, toPath(b.getAttribute('data-path'))));
+      else if ((b = t.closest('[data-box]'))) edit(E.enter(a, toPath(b.getAttribute('data-box'))));
+      if (b) { if (S.ed.program !== a.program || S.ed.cursor.path.join() !== a.cursor.path.join()) popAt = now; return; }
+      // порожнє місце програми: курсор у кінець (верхні поля .prog — це ще рядок повідомлень)
+      if (t !== prog || (p ? p.y : ev.clientY) > pl.getBoundingClientRect().top) edit(E.toEnd(S.ed));
+      return;
     }
     if (S.state === 'run' && t.closest('#board')) {
       S.fast = !S.fast;
-      $('x2').hidden = !S.fast;
+      setState('run');
     }
   });
 
-  // натиск повз віконце «− +» закриває його
-  D.addEventListener('pointerdown', function (ev) {
-    var t = ev.target;
+  // Де насправді торкнувся палець (pointerdown, а де його немає — touchstart). Натиск повз віконце «− +» закриває його.
+  function down(ev) {
+    var o = ev.touches ? ev.touches[0] : ev, t = D.elementFromPoint(o.clientX, o.clientY) || ev.target;
+    pd = { x: o.clientX, y: o.clientY, t: Date.now() };
     if (S.pop == null || !t.closest || t.closest('#pop') || t.closest('[data-count="' + S.pop + '"]')) return;
     S.pop = null;
     placePop();
     if (t.closest('#prog')) popAt = Date.now();  // цей натиск лише закриває віконце, блоки не чіпає
-  }, true);
+  }
+  D.addEventListener('pointerdown', down, true);
+  D.addEventListener('touchstart', down, { capture: true, passive: true });
+
+  prog.addEventListener('scroll', function () { prog.classList.toggle('sc', prog.scrollTop > 1); placePop(); });
 
   function later() {
     cancelAnimationFrame(raf);
@@ -1629,14 +2204,197 @@ var APP = (function () {
   W.addEventListener('resize', later);
   W.addEventListener('orientationchange', function () { setTimeout(later, 200); });
 
+  // iOS не зважає на user-scalable=no: щипок двома пальцями збільшив би сторінку і сховав кнопки за край
+  if (!DEMO) ['gesturestart', 'gesturechange'].forEach(function (n) {
+    D.addEventListener(n, function (ev) { ev.preventDefault(); }, { passive: false });
+  });
+
+  // ---------------------------------------------------------------- режим ведучого (?mode=demo)
+  // Розгорнутий зошит: ліворуч гра, праворуч сторінка ведучого (#side). Усе разом (#book) збільшується
+  // через transform: scale(Z). Гачки: body.demo, .qrf (QR на весь екран);
+  // #side [data-go="0..N-1|-1"] — рівень або підсумок, [data-d="sol|qr|keys"]; #sol, #qb, #qr, #url, #keys.
+
+  var book = $('book'), side = $('side');
+  var DKEY = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyR: 'repeat', KeyT: 'take', KeyI: 'if' };
+
+  // зошит 560 «телефонних» пікселів заввишки на всю висоту вікна; сторінка гри до 640, решта — ведучому
+  function stage() {
+    var H = 560, w = W.innerWidth, h = W.innerHeight, k = Math.min((h - 24) / H, (w - 24) / 740),
+      vw = Math.min(1200, Math.floor((w - 24) / k)), gw = Math.max(400, Math.min(640, vw - 340)), one = gw >= 630;
+    Z = k;
+    book.style.cssText = 'width:' + vw + 'px;height:' + H + 'px;transform:translate(-50%,-50%) scale(' + k + ')';
+    css('--gw', gw + 'px');
+    css('--Q', Math.min(H - 64, Math.round(vw * .5)) + 'px');
+    qsize();
+    ufit();
+    if (one !== wide) {
+      wide = one;
+      if (S.map) { palette(); if (S.state !== 'run') draw(); }
+    }
+  }
+
+  // QR на сторінці ведучого займає все місце, що лишилось від кнопок, заклику й адреси
+  function qsize() {
+    var a = side.children, used = 28, i;
+    if (body.classList.contains('qrf')) return;
+    for (i = 0; i < a.length; i++) if (a[i].id !== 'qr' && a[i].id !== 'keys') used += a[i].offsetHeight + 10;
+    css('--q', Math.max(110, Math.min(side.clientWidth - 60, 556 - used)) + 'px');
+  }
+
+  function mark() {
+    for (var a = $('lv').children, i = 0; i < a.length; i++) a[i].classList.toggle('now', S.fin ? i === N : i === S.lvl);
+    $('sol').disabled = !!S.fin;  // на підсумку розв'язувати нічого
+  }
+
+  function qr(on) {
+    on = on == null ? !body.classList.contains('qrf') : on;
+    body.classList.toggle('qrf', on);
+    $('qb').firstChild.data = on ? 'Назад до гри' : 'QR на весь екран';
+    qsize();
+    ufit();
+  }
+
+  // заклик і адреса поруч із великим QR: літери зменшуються, поки найдовше слово не вміститься в колонку
+  function ufit() {
+    [$('url'), side.querySelector('.qc')].forEach(function (u, i) {
+      var s;
+      u.style.fontSize = '';
+      if (body.classList.contains('qrf')) for (s = parseFloat(getComputedStyle(u).fontSize); s > 16 && u.scrollWidth > u.clientWidth; s -= 1 + i) u.style.fontSize = s - 1 - i + 'px';
+    });
+  }
+
+  function jump(i) {
+    qr(false);
+    if (i < 0) finish(); else go(i);
+  }
+
+  var DM = {
+    keys: function () { $('keys').hidden = !$('keys').hidden; },
+    sol: function () { if (!S.fin) load(lv.ref); },
+    qr: function () { qr(); }
+  };
+
+  // + і −: число того «повторити», в якому стоїть курсор, інакше останнього в програмі
+  function bump(d) {
+    var pr = S.ed.program, i = S.ed.cursor.path[0];
+    if (!(i >= 0 && pr[i].t === 'repeat')) for (i = pr.length; i-- && pr[i].t !== 'repeat';);
+    if (i >= 0) edit(E.setCount(S.ed, [i], pr[i].n + d));
+  }
+
+  // Backspace: прибрати блок перед курсором; у закритий непорожній «повторити» чи «якщо» спершу заходить
+  function back() {
+    var c = S.ed.cursor, p = c.path.concat(c.index - 1), n = c.index ? E.nodeAt(S.ed.program, p) : null;
+    if (n) edit(n.body && n.body.length ? E.enter(S.ed, p) : E.remove(S.ed, p));
+    else if (c.path.length && !E.nodeAt(S.ed.program, c.path).body.length) edit(E.remove(S.ed, c.path));
+  }
+
+  // [ : курсор заходить у найближчий «повторити» чи «якщо» перед ним (щоб дописати блок усередину)
+  function into() {
+    var c = S.ed.cursor, a = c.path.length ? E.nodeAt(S.ed.program, c.path).body : S.ed.program, i = c.index;
+    while (i-- > 0) if (a[i].body) return edit(E.enter(S.ed, c.path.concat(i)));
+  }
+
+  // Літери — за event.code, тому працює і з українською розкладкою.
+  // lay: 2 — клавіша діє завжди (шпаргалка, QR, Esc); 1 — перехід на рівень: діє й на підсумку, але не під
+  // шпаргалкою чи QR на весь екран; 0 — клавіша гри: лише коли гру видно.
+  function key(ev) {
+    var c = ev.code, k = ev.key, sh = ev.shiftKey, st = S.state, lay = 0, n, f;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (k === '?' || (c === 'Slash' && sh)) { f = DM.keys; lay = 2; }
+    else if (k === 'Escape') { f = function () { qr(false); $('keys').hidden = true; }; lay = 2; }
+    else if (c === 'KeyQ') { f = DM.qr; lay = 2; }
+    else if ((n = /^(Digit|Numpad)(\d)$/.exec(c))) {
+      n = +n[2];
+      if (n > N) return;
+      f = function () { jump(n - 1); };
+      lay = 1;
+    }
+    else if (c === 'KeyS') f = DM.sol;
+    // одразу після зміни екрана (картка, новий рівень) натиск не діє — як і дотик
+    else if (c === 'Enter' || c === 'NumpadEnter' || c === 'Space') f = function () {
+      if (Date.now() < lockUntil) return;
+      if (st === 'won') { lock(); ACT.next(); } else run();
+    };
+    else if (DKEY[c]) f = function () { if (st === 'edit' || st === 'fail') add(DKEY[c]); };
+    else if (c === 'BracketRight' || c === 'Period' || k === '.' || k === ']') f = ACT.close;
+    else if (c === 'BracketLeft' || k === '[') f = into;
+    else if (c === 'Home') f = function () { edit(E.place(S.ed, [S.ed.cursor.path, 0])); };
+    else if (c === 'End') f = ACT.toend;
+    else if (c === 'Equal' || c === 'NumpadAdd' || k === '+') f = function () { bump(1); };
+    else if (c === 'Minus' || c === 'NumpadSubtract' || k === '-') f = function () { bump(-1); };
+    else if (c === 'Backspace') f = back;
+    else if (c === 'Delete' || c === 'KeyC') f = ACT.clear;
+    else return;
+    ev.preventDefault();  // зокрема Backspace: браузер не піде «назад» з підсумку чи QR
+    if (D.activeElement) D.activeElement.blur();  // щоб пробіл не «натискав» кнопку, по якій щойно клацнули мишею
+    if (ev.repeat || (!lay && S.fin) || (lay < 2 && (!$('keys').hidden || body.classList.contains('qrf')))) return;
+    f();
+  }
+
+  // Адреса гри для QR: вписана власноруч CONFIG.publicUrl — завжди вона; інакше адресний рядок, якщо сторінку
+  // відкрито з інтернету; з файла чи localhost (телефон такого не відкриє) — типова адреса.
+  function pub() {
+    var L = location, u = CONFIG.publicUrl;
+    var here = /^https?:$/.test(L.protocol) && !/^(localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1\])$/.test(L.hostname);
+    return u && u !== HOME || !here ? u : L.origin + L.pathname;
+  }
+
+  function demo() {
+    var url = pub(), h = '', i;
+    var kb = '← ↑ ↓ →|крок робота;R|повторити;I|якщо;T|взяти;] .|закрити «повторити»;+ −|число повторень;' +
+      'Backspace|стерти попередній блок;Home End|курсор: початок, кінець;[|курсор у попередній блок;' +
+      'Delete C|очистити / повернути;Enter пробіл|Старт, Стоп, Далі;' +
+      '1–' + N + ' 0|рівень, підсумок;S|розв’язок, потім Enter;' +
+      'Q|QR на весь екран;? Esc|шпаргалка, закрити';
+    if (url && S.tag) url += (url.indexOf('?') < 0 ? '?' : '&') + 's=' + S.tag;  // та сама гра, але без mode
+    body.classList.add('demo');
+    side.hidden = false;
+    for (i = 0; i < N; i++) h += '<button class="slip" data-go="' + i + '" aria-label="Рівень ' + (i + 1) + '">' + (i + 1) + '</button>';
+    $('lv').innerHTML = h + '<button class="slip" data-go="-1">підсумок</button>';
+    $('lv').style.gridTemplateColumns = 'repeat(' + N + ',1fr) 2.9fr';
+    $('keys').innerHTML = kb.split(';').map(function (r) {
+      r = r.split('|');
+      return '<i><kbd>' + r[0].split(' ').join('</kbd><kbd>') + '</kbd></i><span>' + r[1] + '</span>';
+    }).join('') + '<p>«Якщо» закривається само після першого блока. Українська розкладка теж працює. Мишею можна натискати все. ' +
+      'Тут нічого не зберігається: оновлення сторінки повертає на перший рівень.</p>';
+    // адреса переноситься лише після «/» і перед «?»: короткі частини посередині не рвуться
+    $('url').textContent = url.replace(/^https?:\/\//, '');
+    $('url').innerHTML = $('url').innerHTML.replace(/\?[^\/]*|[^\/?]+\/?|\//g, function (m) {
+      return (m.length < 25 ? '<span>' + m + '</span>' : m) + '<wbr>';
+    });
+    try {
+      if (url) $('qr').innerHTML = RQQRSVG(url);
+      else $('qr').textContent = 'Адресу гри не задано: впишіть publicUrl у CONFIG';
+    } catch (e) { $('qr').textContent = 'Адреса задовга для QR-коду'; }
+    side.addEventListener('click', function (ev) {
+      var b = ev.target.closest('button'), a;
+      if (!b) return;
+      if ((a = b.getAttribute('data-go'))) jump(+a); else DM[b.getAttribute('data-d')]();
+      b.blur();
+    });
+    D.addEventListener('keydown', key);
+  }
+
   // ---------------------------------------------------------------- старт
 
   (function () {
-    var p = restore(), fin = S.fin, won = S.card;
-    resized();
-    go(S.lvl, p);
-    if (fin) finish();
-    else if (won) { S.card = 1; setState('won'); note(S.best[S.lvl]); store(); }
+    var p, fin, won;
+    try {
+      p = restore();
+      fin = S.fin;
+      won = S.card;
+      if (DEMO) demo();
+      resized();
+      go(S.lvl, p, S.k);
+      if (fin) finish();
+      else if (won) { S.card = 1; setState('won'); note(S.best[S.lvl]); store(); }
+    } catch (e) {
+      // зіпсований запис у сховищі не має лишати порожню сторінку: стираємо його і починаємо з першого рівня
+      try { localStorage.removeItem(CONFIG.storageKey); } catch (x) { /* сховища немає */ }
+      for (p = 0; p < N; p++) S.best[p] = 0;
+      S.hf = {};
+      go(0);
+    }
   })();
 
   return {

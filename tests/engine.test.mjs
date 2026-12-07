@@ -1,0 +1,592 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+// Load the engine straight out of index.html into a bare context: no DOM, no timers.
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const found = /<script id="engine">([\s\S]*?)<\/script>/.exec(html);
+assert.ok(found, 'index.html must contain <script id="engine">');
+const src = found[1];
+const sandbox = vm.createContext({});
+vm.runInContext(src, sandbox, { filename: 'engine.js' });
+const RQ = sandbox.RQ;
+const L = n => RQ.LEVELS[n - 1];
+
+// Engine objects belong to another realm; normalise before strict comparison.
+const plain = v => JSON.parse(JSON.stringify(v));
+const same = (actual, expected, msg) => assert.deepEqual(plain(actual), expected, msg);
+
+const U = { t: 'up' }, D = { t: 'down' }, Lf = { t: 'left' }, R = { t: 'right' }, T = { t: 'take' };
+const rep = (n, ...body) => ({ t: 'repeat', n, body });
+const iff = (...body) => ({ t: 'if', body });
+const ALL = ['up', 'down', 'left', 'right', 'repeat', 'take', 'if'];
+const ARROWS = ['up', 'down', 'left', 'right'];
+
+// ---------------------------------------------------------------- basics
+
+test('engine is self-contained and DOM-free', () => {
+  assert.deepEqual(Object.keys(sandbox), ['RQ']);
+  for (const name of ['document', 'window', 'localStorage', 'setTimeout', 'setInterval', 'Date', 'Math.random', 'navigator']) {
+    assert.ok(!src.includes(name), 'engine must not reference ' + name);
+  }
+  assert.ok(!/\?\.[^\d]|\?\?|\{\s*\.\.\./.test(src), 'engine must stay within ES2017 syntax');
+  assert.ok(!src.includes('</script'), 'engine must not contain a closing script tag');
+  assert.deepEqual(Object.keys(RQ).sort(),
+    ['LEVELS', 'clone', 'cost', 'ed', 'judge', 'maxStars', 'parseMap', 'rank', 'run', 'stars', 'validate']);
+});
+
+// Not a limit: the size is only reported. The page is one file by design; the target is about 100 KB.
+test('size of index.html (diagnostic)', t => {
+  const bytes = Buffer.byteLength(html);
+  t.diagnostic('index.html: ' + bytes + ' bytes (' + (bytes / 1024).toFixed(1) + ' KB); target ~100 KB, not a hard limit');
+  assert.ok(bytes > 0);
+});
+
+test('level data matches the spec', () => {
+  assert.equal(RQ.LEVELS.length, 6);
+  same(RQ.LEVELS.map(l => l.id), [1, 2, 3, 4, 5, 6]);
+  same(RQ.LEVELS.map(l => l.name), ['Перший запуск', 'Знайди баг', 'Мало пам’яті', 'Сходи', 'Якщо', 'Бос']);
+  same(RQ.LEVELS.map(l => l.concept), ['послідовність', 'налагодження', 'цикл', 'закономірність', 'умова', 'усе разом']);
+  same(RQ.LEVELS.map(l => l.limit), [6, 6, 3, 4, 5, 7]);
+  same(RQ.LEVELS.map(l => l.hidden.length), [0, 0, 0, 0, 3, 2]);
+  same(RQ.LEVELS.map(l => l.prefill === null), [true, false, true, true, true, true]);
+  same(L(1).blocks, ARROWS);
+  same(L(2).blocks, ARROWS);
+  same(L(3).blocks, ARROWS.concat('repeat'));
+  same(L(4).blocks, ARROWS.concat('repeat'));
+  same(L(5).blocks.slice().sort(), ALL.slice().sort());
+  same(L(6).blocks.slice().sort(), ALL.slice().sort());
+  same(L(1).map, ['R..', '##.', '##F']);
+  same(L(2).map, ['R.#', '#..', '##F']);
+  same(L(3).map, ['R.....F']);
+  same(L(4).map, ['R.###', '#..##', '##..#', '###..', '####F']);
+  same(L(5).map, ['R.B.BB.F']);
+  same(L(5).hidden, [['RB.B..BF'], ['R.BBBB.F'], ['R......F']]);
+  same(L(6).map, ['RB###', '#..##', '##B.#', '###.B', '####F']);
+  same(L(6).hidden, [
+    ['R.###', '#BB##', '##..#', '###B.', '####F'],
+    ['R.###', '#..##', '##.B#', '###..', '####F'],
+  ]);
+  same(L(2).prefill, [R, D, D, D]);
+  same(L(5).ref, [rep(7, R, iff(T))]);
+  same(L(6).ref, [rep(4, R, iff(T), D, iff(T))]);
+
+  for (const level of RQ.LEVELS) {
+    const rooms = [level.map].concat(plain(level.hidden));
+    for (const rows of rooms) {
+      assert.ok(rows.every(r => r.length === rows[0].length && /^[RFB#.]+$/.test(r)), 'level ' + level.id + ' map shape');
+      const flat = rows.join('');
+      assert.equal(flat.split('R').length - 1, 1, 'exactly one start');
+      assert.equal(flat.split('F').length - 1, 1, 'exactly one flag');
+    }
+    assert.equal(typeof level.text.after, 'string');
+    assert.ok(level.text.after.length > 0);
+    assert.equal(typeof level.text.before, 'string');
+    assert.equal(Boolean(level.text.hiddenRun), level.hidden.length > 0);
+  }
+  assert.equal(L(1).text.before, 'Робот не вміє думати. Він робить рівно те, що ти напишеш. Склади програму і тисни Старт');
+  assert.equal(L(6).text.before, 'Останній рівень. Тут знадобиться все, що ти вже вмієш');
+  assert.equal(L(5).text.hiddenRun, 'А тепер твоя програма в незнайомих кімнатах…');
+  assert.equal(L(6).text.hiddenRun, L(5).text.hiddenRun);
+  assert.equal(L(2).text.before, 'Цю програму написав хтось до тебе. Вона не працює. Запусти і подивись, де саме');
+  assert.equal(L(2).text.after, 'Баг знайдено й виправлено. Програмісти роблять це щодня');
+  assert.equal(L(5).text.after, 'Батарейки лежали невідомо де, а програма впоралась. Для цього й потрібні умови');
+  // no line may start with a dash: the space before «—» is a non-breaking one
+  assert.equal(L(4).text.after, 'Побачити закономірність\u00a0— половина роботи програміста');
+  // one apostrophe style (’), and no wording that assumes the player is a boy or a girl
+  for (const level of RQ.LEVELS) {
+    for (const text of [level.name, level.concept, level.text.before, level.text.after, level.text.hiddenRun]) {
+      assert.ok(!text.includes("'"), 'straight apostrophe in: ' + text);
+      assert.ok(!/ — /.test(text), 'breaking space before a dash in: ' + text);
+      assert.ok(!/(^|[^а-яіїєґ])ти (щойно )?(не )?[а-яіїєґ]+(в|ла)([^а-яіїєґ]|$)/i.test(text), 'gendered past tense in: ' + text);
+    }
+  }
+  assert.equal(L(6).text.after, 'Твою програму перевірили тестувальники. Вона пройшла');
+});
+
+test('cost counts every node, nested ones included', () => {
+  assert.equal(RQ.cost([]), 0);
+  assert.equal(RQ.cost([R, R, D]), 3);
+  assert.equal(RQ.cost([rep(7, R, iff(T))]), 4); // the example from the spec
+  assert.equal(RQ.cost([rep(2), iff()]), 2);
+  same(RQ.LEVELS.map(l => RQ.cost(l.ref)), [4, 4, 2, 3, 4, 7]);
+});
+
+test('clone makes a deep copy', () => {
+  const prog = [rep(3, R, iff(T)), D];
+  const copy = RQ.clone(prog);
+  same(copy, prog);
+  copy[0].n = 9;
+  copy[0].body[1].body.push({ t: 'up' });
+  copy[0].body[0].t = 'left';
+  assert.deepEqual(prog, [rep(3, R, iff(T)), D]);
+});
+
+test('parseMap reads walls, start, flag and batteries', () => {
+  const m = plain(RQ.parseMap(['RB#', '..F']));
+  assert.deepEqual(m, {
+    w: 3, h: 2,
+    walls: [[false, false, true], [false, false, false]],
+    start: { x: 0, y: 0 }, flag: { x: 2, y: 1 }, batteries: [{ x: 1, y: 0 }],
+  });
+  same(RQ.parseMap(L(6).map).batteries, [{ x: 1, y: 0 }, { x: 2, y: 2 }, { x: 4, y: 3 }]);
+});
+
+// ---------------------------------------------------------------- interpreter
+
+test('every reference solution is valid, fits the limit and wins', () => {
+  for (const level of RQ.LEVELS) {
+    same(RQ.validate(level.ref, level), { ok: true }, 'level ' + level.id);
+    assert.ok(RQ.cost(level.ref) <= level.limit, 'level ' + level.id + ' ref within limit');
+    const r = RQ.run(level.ref, level.map);
+    assert.equal(r.status, 'win', 'level ' + level.id);
+    assert.equal(r.failPath, null);
+    assert.equal(r.final.left, 0);
+    const j = RQ.judge(level.ref, level);
+    assert.equal(j.passed, true, 'level ' + level.id + ' judge');
+    assert.equal(j.hiddenFailIndex, -1);
+    assert.equal(j.hidden.length, level.hidden.length);
+  }
+});
+
+test('references of levels 5 and 6 win every hidden room', () => {
+  for (const level of [L(5), L(6)]) {
+    for (const rows of level.hidden) {
+      assert.equal(RQ.run(level.ref, rows).status, 'win', 'level ' + level.id + ' room ' + rows.join('/'));
+    }
+  }
+});
+
+test('level 2 prefill crashes into a wall on the third command', () => {
+  const r = RQ.run(L(2).prefill, L(2).map);
+  assert.equal(r.status, 'wall');
+  same(r.failPath, [2]);
+  same(r.steps, [
+    { path: [0], kind: 'move', x: 1, y: 0, left: 0, dir: 'right' },
+    { path: [1], kind: 'move', x: 1, y: 1, left: 0, dir: 'down' },
+    { path: [2], kind: 'bump', x: 1, y: 1, left: 0, dir: 'down' },
+  ]);
+  same(r.final, { x: 1, y: 1, left: 0 });
+  same(RQ.validate(L(2).prefill, L(2)), { ok: true });
+});
+
+test('leaving the grid is a wall failure', () => {
+  for (const [node, room] of [[U, L(1).map], [Lf, L(1).map], [D, L(3).map]]) {
+    const r = RQ.run([node, R], room);
+    assert.equal(r.status, 'wall');
+    same(r.failPath, [0]);
+    assert.equal(r.steps.length, 1);
+    assert.equal(r.steps[0].kind, 'bump');
+    same(r.final, { x: 0, y: 0, left: 0 });
+  }
+  // crosses the locked flag, then runs off the right edge on the 8th iteration
+  const r = RQ.run([rep(9, R)], L(5).map);
+  assert.equal(r.status, 'wall');
+  same(r.failPath, [0, 0]);
+  same(r.steps[r.steps.length - 1], { path: [0, 0], kind: 'bump', x: 7, y: 0, left: 3, dir: 'right' });
+  same(r.steps[r.steps.length - 2], { path: [0], kind: 'loop', x: 7, y: 0, left: 3, iter: 8, of: 9 });
+});
+
+test('take on an empty cell fails', () => {
+  let r = RQ.run([T, R], L(5).map);
+  assert.equal(r.status, 'take');
+  same(r.failPath, [0]);
+  same(r.steps, [{ path: [0], kind: 'takefail', x: 0, y: 0, left: 3 }]);
+
+  // a battery can be taken only once
+  r = RQ.run([R, R, T, T], L(5).map);
+  assert.equal(r.status, 'take');
+  same(r.failPath, [3]);
+  same(r.steps.map(s => s.kind), ['move', 'move', 'take', 'takefail']);
+  same(r.final, { x: 2, y: 0, left: 2 });
+
+  // failing take nested in a loop reports the nested path
+  r = RQ.run([rep(7, R, T)], L(5).map);
+  assert.equal(r.status, 'take');
+  same(r.failPath, [0, 1]);
+});
+
+test('the flag stays locked while batteries remain', () => {
+  let r = RQ.run([rep(7, R)], L(5).map);
+  assert.equal(r.status, 'locked');
+  assert.equal(r.failPath, null);
+  same(r.final, { x: 7, y: 0, left: 3 });
+
+  // walking over the locked flag is allowed and execution continues
+  r = RQ.run([rep(7, R), rep(2, Lf), T, rep(2, R)], L(5).map);
+  assert.equal(r.status, 'locked');
+  same(r.final, { x: 7, y: 0, left: 2 });
+  assert.equal(r.steps.filter(s => s.kind === 'move').length, 11);
+
+  // collect everything on the way back and the second arrival wins
+  r = RQ.run([rep(7, R), rep(7, Lf, iff(T)), rep(7, R)], L(5).map);
+  assert.equal(r.status, 'win');
+  same(r.final, { x: 7, y: 0, left: 0 });
+});
+
+test('a program that stops short ends without a win', () => {
+  let r = RQ.run([], L(1).map);
+  assert.equal(r.status, 'end');
+  same(r.steps, []);
+  assert.equal(r.failPath, null);
+  same(r.final, { x: 0, y: 0, left: 0 });
+  r = RQ.run([R, R, D], L(1).map);
+  assert.equal(r.status, 'end');
+  same(r.final, { x: 2, y: 1, left: 0 });
+});
+
+test('winning stops execution immediately', () => {
+  let r = RQ.run([R, R, D, D, D, U, T], L(1).map);
+  assert.equal(r.status, 'win');
+  assert.equal(r.steps.length, 4);
+  same(r.steps[3], { path: [3], kind: 'move', x: 2, y: 2, left: 0, dir: 'down' });
+  assert.equal(r.failPath, null);
+
+  // the loop is cut short too: 6 iterations of 9, and the trailing bump never happens
+  r = RQ.run([rep(9, R), R], L(3).map);
+  assert.equal(r.status, 'win');
+  same(r.steps.map(s => s.kind + (s.iter || '')),
+    ['loop1', 'move', 'loop2', 'move', 'loop3', 'move', 'loop4', 'move', 'loop5', 'move', 'loop6', 'move']);
+});
+
+test('step list of the level 5 reference', () => {
+  const r = RQ.run(L(5).ref, L(5).map);
+  assert.equal(r.steps.length, 7 * 3 + 3 - 1); // last iteration wins on the move
+  same(r.steps.slice(0, 7), [
+    { path: [0], kind: 'loop', x: 0, y: 0, left: 3, iter: 1, of: 7 },
+    { path: [0, 0], kind: 'move', x: 1, y: 0, left: 3, dir: 'right' },
+    { path: [0, 1], kind: 'if', x: 1, y: 0, left: 3, ok: false },
+    { path: [0], kind: 'loop', x: 1, y: 0, left: 3, iter: 2, of: 7 },
+    { path: [0, 0], kind: 'move', x: 2, y: 0, left: 3, dir: 'right' },
+    { path: [0, 1], kind: 'if', x: 2, y: 0, left: 3, ok: true },
+    { path: [0, 1, 0], kind: 'take', x: 2, y: 0, left: 2 },
+  ]);
+  same(r.steps[r.steps.length - 1], { path: [0, 0], kind: 'move', x: 7, y: 0, left: 0, dir: 'right' });
+  same(r.steps.filter(s => s.kind === 'take').map(s => [s.x, s.left]), [[2, 2], [4, 1], [5, 0]]);
+});
+
+test('empty bodies are harmless', () => {
+  const r = RQ.run([rep(3), iff(), R, R, D, D], L(1).map);
+  assert.equal(r.status, 'win');
+  same(r.steps.slice(0, 4).map(s => s.kind), ['loop', 'loop', 'loop', 'if']);
+  assert.equal(r.steps[3].ok, false);
+});
+
+// ---------------------------------------------------------------- validation
+
+test('validate enforces limit, allowed blocks, nesting and repeat count', () => {
+  same(RQ.validate([], L(1)), { ok: true });
+  same(RQ.validate([rep(2), iff()], L(6)), { ok: true });
+  same(RQ.validate([rep(9, R, iff(T, R)), iff(U)], L(6)), { ok: true });
+
+  // limit
+  same(RQ.validate([R, R, R, R, R, R], L(1)), { ok: true });
+  same(RQ.validate([R, R, R, R, R, R, R], L(1)), { ok: false, code: 'limit', path: null });
+  same(RQ.validate([rep(2, R, R)], L(3)), { ok: true });
+  same(RQ.validate([rep(2, R, R), R], L(3)), { ok: false, code: 'limit', path: null });
+  same(RQ.validate([rep(7, R, iff(T)), R, R], L(5)), { ok: false, code: 'limit', path: null });
+
+  // block
+  same(RQ.validate([R, rep(2, R)], L(1)), { ok: false, code: 'block', path: [1] });
+  same(RQ.validate([T], L(4)), { ok: false, code: 'block', path: [0] });
+  same(RQ.validate([rep(2, R, iff())], L(4)), { ok: false, code: 'block', path: [0, 1] });
+  same(RQ.validate([{ t: 'jump' }], L(6)), { ok: false, code: 'block', path: [0] });
+
+  // nesting
+  same(RQ.validate([rep(2, rep(2, R))], L(6)), { ok: false, code: 'nesting', path: [0, 0] });
+  same(RQ.validate([rep(2, R, rep(2))], L(3)), { ok: false, code: 'nesting', path: [0, 1] });
+  same(RQ.validate([iff(rep(2, R))], L(6)), { ok: false, code: 'nesting', path: [0, 0] });
+  same(RQ.validate([iff(T, iff(T))], L(6)), { ok: false, code: 'nesting', path: [0, 1] });
+  same(RQ.validate([rep(2, iff(R, rep(2)))], L(6)), { ok: false, code: 'nesting', path: [0, 0, 1] });
+
+  // body: a container always has an array of children, a command never has any (corrupt storage must not get through)
+  same(RQ.validate([{ t: 'repeat', n: 3 }], L(3)), { ok: false, code: 'body', path: [0] });
+  same(RQ.validate([{ t: 'if' }], L(5)), { ok: false, code: 'body', path: [0] });
+  same(RQ.validate([{ t: 'repeat', n: 3, body: 5 }], L(3)), { ok: false, code: 'body', path: [0] });
+  same(RQ.validate([{ t: 'repeat', n: 3, body: 'x' }], L(3)), { ok: false, code: 'body', path: [0] });
+  same(RQ.validate([{ t: 'if', body: { length: 1 } }], L(5)), { ok: false, code: 'body', path: [0] });
+  same(RQ.validate([{ t: 'right', body: 'x' }], L(1)), { ok: false, code: 'body', path: [0] });
+  same(RQ.validate([{ t: 'right', body: [R, D] }], L(1)), { ok: false, code: 'body', path: [0] }, 'no hidden cost inside a command');
+  same(RQ.validate([rep(2, R, { t: 'if', body: null })], L(5)), { ok: false, code: 'body', path: [0, 1] });
+  same(RQ.validate([null], L(1)), { ok: false, code: 'block', path: [0] });
+  same(RQ.validate([7, 'right'], L(1)), { ok: false, code: 'block', path: [0] });
+  for (const junk of [undefined, null, 5, 'x', {}, { length: 2 }]) {
+    same(RQ.validate(junk, L(1)), { ok: false, code: 'body', path: null }, 'program ' + JSON.stringify(junk));
+  }
+
+  // count
+  for (const n of [0, 1, 10, -3, 2.5, '3', NaN, undefined, null]) {
+    same(RQ.validate([R, { t: 'repeat', n, body: [R] }], L(3)), { ok: false, code: 'count', path: [1] }, 'n=' + n);
+  }
+  for (let n = 2; n <= 9; n++) same(RQ.validate([rep(n, R)], L(3)), { ok: true });
+});
+
+test('judge combines validation, the visible room and hidden rooms', () => {
+  // invalid: nothing is run
+  let j = RQ.judge([R, R, R, R, R, R, R], L(1));
+  same(j, { valid: { ok: false, code: 'limit', path: null }, visible: null, hidden: [], hiddenFailIndex: -1, passed: false });
+
+  // visible failure: hidden rooms are not run
+  j = RQ.judge([rep(7, R)], L(5));
+  assert.equal(j.valid.ok, true);
+  assert.equal(j.visible.status, 'locked');
+  same(j.hidden, []);
+  assert.equal(j.hiddenFailIndex, -1);
+  assert.equal(j.passed, false);
+
+  // hard-coded positions: wins the visible room, fails the first hidden one
+  const hard = [rep(2, R, R, T), R, T, rep(2, R)];
+  assert.equal(RQ.cost(hard), 8);
+  const roomy = Object.assign({}, plain(L(5)), { limit: 8 });
+  j = RQ.judge(hard, roomy);
+  assert.equal(j.visible.status, 'win');
+  assert.equal(j.hidden.length, 3);
+  assert.equal(j.hiddenFailIndex, 0);
+  assert.equal(j.hidden[0].status, 'take');
+  assert.equal(j.passed, false);
+
+  // never looks at cell (3,2): passes the visible room and hidden room 0, leaves a battery in hidden room 1
+  const half = [R, iff(T), D, iff(T), R, iff(T), D, iff(T), R, D, iff(T), R, iff(T), D];
+  const roomy6 = Object.assign({}, plain(L(6)), { limit: 20 });
+  j = RQ.judge(half, roomy6);
+  assert.equal(j.visible.status, 'win');
+  same(j.hidden.map(h => h.status), ['win', 'locked']);
+  assert.equal(j.hiddenFailIndex, 1);
+  assert.equal(j.passed, false);
+  same(RQ.judge(half, L(6)).valid, { ok: false, code: 'limit', path: null });
+
+  // level without hidden rooms
+  j = RQ.judge(L(4).ref, L(4));
+  same(j.hidden, []);
+  assert.equal(j.passed, true);
+  assert.equal(j.visible.status, 'win');
+});
+
+test('stars', () => {
+  const s = (passed, cost, refCost, hasHidden, hiddenFirstTry) => RQ.stars({ passed, cost, refCost, hasHidden, hiddenFirstTry });
+  assert.equal(s(false, 1, 4, true, true), 0);
+  assert.equal(s(true, 6, 4, false, false), 1);
+  assert.equal(s(true, 4, 4, false, false), 2);
+  assert.equal(s(true, 3, 4, false, false), 2);
+  assert.equal(s(true, 4, 4, false, true), 2); // no hidden rooms, no third star
+  assert.equal(s(true, 5, 4, true, false), 1);
+  assert.equal(s(true, 5, 4, true, true), 2);
+  assert.equal(s(true, 4, 4, true, false), 2);
+  assert.equal(s(true, 4, 4, true, true), 3);
+  same(RQ.LEVELS.map(l => RQ.maxStars(l)), [2, 2, 2, 2, 3, 3]);
+});
+
+test('rank', () => {
+  same([0, 1, 2, 3, 4, 5, 6].map(n => RQ.rank(n)), ['', 'Стажер', 'Стажер', 'Junior', 'Junior', 'Middle', 'Senior']);
+});
+
+// ---------------------------------------------------------------- brute force
+
+// Lists every single node of an exact cost that can be built from the given block types.
+function nodeGen(blocks) {
+  const cmds = ['up', 'down', 'left', 'right', 'take'].filter(b => blocks.includes(b)).map(t => ({ t }));
+  const hasIf = blocks.includes('if'), hasRepeat = blocks.includes('repeat');
+  const bodyMemo = new Map(), nodeMemo = new Map();
+  // all bodies of exact cost k; only a repeat body may hold 'if' nodes
+  function bodies(k, inRepeat) {
+    const key = k * 2 + (inRepeat ? 1 : 0);
+    if (bodyMemo.has(key)) return bodyMemo.get(key);
+    const out = [];
+    if (k === 0) out.push([]);
+    for (let m = 1; m <= k; m++) {
+      const heads = m === 1 ? cmds.slice() : [];
+      if (inRepeat && hasIf) for (const b of bodies(m - 1, false)) heads.push({ t: 'if', body: b });
+      for (const h of heads) for (const rest of bodies(k - m, inRepeat)) out.push([h].concat(rest));
+    }
+    bodyMemo.set(key, out);
+    return out;
+  }
+  return function nodes(m) {
+    if (nodeMemo.has(m)) return nodeMemo.get(m);
+    const out = m === 1 ? cmds.slice() : [];
+    if (hasIf) for (const b of bodies(m - 1, false)) out.push({ t: 'if', body: b });
+    if (hasRepeat) for (const b of bodies(m - 1, true)) for (let n = 2; n <= 9; n++) out.push({ t: 'repeat', n, body: b });
+    nodeMemo.set(m, out);
+    return out;
+  };
+}
+
+// Independent closed-form count of valid programs of cost 0..limit (checks the generator misses nothing).
+function programCount(blocks, limit) {
+  const c = ['up', 'down', 'left', 'right', 'take'].filter(b => blocks.includes(b)).length;
+  const hasIf = blocks.includes('if'), hasRepeat = blocks.includes('repeat');
+  const inIf = k => Math.pow(c, k);
+  const inRep = [1], top = [1];
+  for (let k = 1; k <= limit; k++) {
+    let b = c * inRep[k - 1], t = c * top[k - 1];
+    for (let m = 1; m <= k; m++) {
+      if (hasIf) b += inIf(m - 1) * inRep[k - m];
+      t += ((hasIf ? inIf(m - 1) : 0) + (hasRepeat ? 8 * inRep[m - 1] : 0)) * top[k - m];
+    }
+    inRep.push(b);
+    top.push(t);
+  }
+  return top.reduce((a, b) => a + b, 0);
+}
+
+// Literal enumeration: runs every program of cost <= limit, no pruning at all.
+function literal(rooms, blocks, limit, each) {
+  const nodes = nodeGen(blocks), prog = [];
+  const out = { programs: 0, winners: 0, min: Infinity, witness: null };
+  (function rec(c) {
+    out.programs++;
+    if (each) each(prog, c);
+    if (rooms.every(room => RQ.run(prog, room).status === 'win')) {
+      out.winners++;
+      if (c < out.min) { out.min = c; out.witness = plain(prog); }
+    }
+    for (let m = 1; m <= limit - c; m++) {
+      for (const node of nodes(m)) { prog.push(node); rec(c + m); prog.pop(); }
+    }
+  })(0);
+  return out;
+}
+
+function stateOf(r) {
+  const taken = [];
+  for (const s of r.steps) if (s.kind === 'take') taken.push(s.x + ':' + s.y);
+  return r.final.x + ',' + r.final.y + '/' + taken.sort().join(' ');
+}
+
+// Exhaustive search with two sound prunings:
+//  - a prefix that hits a wall or grabs nothing fails the same way however it is extended;
+//  - what a suffix can do depends only on the state the prefix leaves in each room (position
+//    and remaining batteries, or "already won"), so a state seen with as much budget is skipped.
+// Returns a program of cost <= limit that wins all rooms, or null.
+function search(rooms, blocks, limit) {
+  const nodes = nodeGen(blocks), seen = new Map(), prog = [];
+  function rec(budget) {
+    for (let m = 1; m <= budget; m++) {
+      for (const node of nodes(m)) {
+        prog.push(node);
+        let key = '', dead = false, won = 0;
+        for (const room of rooms) {
+          const r = RQ.run(prog, room);
+          if (r.status === 'wall' || r.status === 'take') { dead = true; break; }
+          if (r.status === 'win') { won++; key += 'W;'; } else key += stateOf(r) + ';';
+        }
+        if (!dead) {
+          if (won === rooms.length) return true;
+          const rest = budget - m;
+          if (rest > 0 && !(seen.get(key) >= rest)) {
+            seen.set(key, rest);
+            if (rec(rest)) return true;
+          }
+        }
+        prog.pop();
+      }
+    }
+    return false;
+  }
+  return rec(limit) ? plain(prog) : null;
+}
+
+function minCost(rooms, blocks, limit) {
+  for (let c = 1; c <= limit; c++) {
+    const prog = search(rooms, blocks, c);
+    if (prog) return { min: c, witness: prog };
+  }
+  return { min: Infinity, witness: null };
+}
+
+function show(prog) {
+  const sym = { up: '↑', down: '↓', left: '←', right: '→', take: 'take' };
+  return prog.map(n => n.t === 'repeat' ? 'repeat×' + n.n + '[' + show(n.body) + ']'
+    : n.t === 'if' ? 'if[' + show(n.body) + ']' : sym[n.t]).join(' ');
+}
+
+const without = (level, block) => level.blocks.filter(b => b !== block);
+const roomsOf = level => [level.map].concat(plain(level.hidden));
+
+test('generator enumerates every valid program exactly once', () => {
+  // hand-counted: 14 single nodes; 14*14 pairs + 5 one-command ifs + 8*(5 commands + empty if) repeats
+  assert.equal(programCount(ALL, 1), 1 + 14);
+  assert.equal(programCount(ALL, 2), 1 + 14 + 249);
+  assert.equal(programCount(ARROWS, 6), 1 + 4 + 16 + 64 + 256 + 1024 + 4096);
+
+  const big = Object.assign({}, plain(L(6)), { limit: 4 });
+  const unique = new Set();
+  const res = literal([L(6).map], ALL, 4, (prog, c) => {
+    unique.add(JSON.stringify(prog));
+    assert.equal(RQ.cost(prog), c);
+    assert.equal(RQ.validate(prog, big).ok, true);
+  });
+  assert.equal(res.programs, programCount(ALL, 4));
+  assert.equal(unique.size, res.programs);
+
+  for (const [blocks, limit] of [[ARROWS, 6], [ARROWS.concat('repeat'), 4], [without(L(5), 'if'), 4], [without(L(5), 'repeat'), 4]]) {
+    assert.equal(literal([['RF']], blocks, limit).programs, programCount(blocks, limit));
+  }
+});
+
+test('proof: levels 3 and 4 cannot be won without repeat', t => {
+  for (const level of [L(3), L(4)]) {
+    const res = literal([level.map], without(level, 'repeat'), level.limit);
+    assert.equal(res.programs, programCount(ARROWS, level.limit));
+    assert.equal(res.winners, 0, 'level ' + level.id);
+    assert.equal(search([level.map], without(level, 'repeat'), level.limit), null);
+    t.diagnostic('level ' + level.id + ': ' + res.programs + ' programs without repeat, 0 winners');
+  }
+});
+
+test('proof: level 5 cannot be won without if', t => {
+  const level = L(5), blocks = without(level, 'if');
+  const res = literal([level.map], blocks, level.limit);
+  assert.equal(res.programs, programCount(blocks, level.limit));
+  assert.equal(res.winners, 0);
+  assert.equal(search([level.map], blocks, level.limit), null);
+  t.diagnostic('level 5: ' + res.programs + ' programs without if, 0 winners');
+});
+
+test('proof: level 6 cannot be won without if', t => {
+  const level = L(6), blocks = without(level, 'if');
+  assert.equal(search([level.map], blocks, level.limit), null);
+  t.diagnostic('level 6: none of the ' + programCount(blocks, level.limit) + ' programs without if wins (pruned search)');
+});
+
+test('pruned search agrees with literal enumeration', () => {
+  // every room of the game, all blocks, cost <= 4, plus a few custom rooms with cheap wins
+  const rooms = [];
+  for (const level of RQ.LEVELS) for (const rows of roomsOf(level)) rooms.push(rows);
+  rooms.push(['RBF'], ['R.B', 'F..'], ['FRB'], ['RB.BF'], ['R..B', '...F'], ['R#F', 'B.B']);
+  for (const rows of rooms) {
+    const lit = literal([rows], ALL, 4);
+    const fast = minCost([rows], ALL, 4);
+    assert.equal(fast.min, lit.min, rows.join('/'));
+    if (fast.witness) assert.equal(RQ.run(fast.witness, rows).status, 'win');
+  }
+  // multi-room agreement on level 5 (visible + hidden)
+  const lit = literal(roomsOf(L(5)), ALL, 4);
+  assert.equal(minCost(roomsOf(L(5)), ALL, 4).min, lit.min);
+});
+
+test('minimum possible cost per level', t => {
+  for (const level of RQ.LEVELS) {
+    const refCost = RQ.cost(level.ref);
+    const fast = minCost([level.map], level.blocks, level.limit);
+    if (level.id !== 6) { // level 6 has too many programs to run one by one
+      const lit = literal([level.map], level.blocks, level.limit);
+      assert.equal(lit.programs, programCount(level.blocks, level.limit));
+      assert.equal(lit.min, fast.min, 'level ' + level.id);
+      t.diagnostic('level ' + level.id + ': literal enumeration of ' + lit.programs + ' programs, ' + lit.winners + ' winners');
+    }
+    assert.equal(fast.min, refCost, 'level ' + level.id + ': nothing beats the reference');
+    assert.equal(RQ.validate(fast.witness, level).ok, true);
+    assert.equal(RQ.run(fast.witness, level.map).status, 'win');
+    let line = 'level ' + level.id + ': min cost ' + fast.min + ' (ref ' + refCost + ', limit ' + level.limit + ') e.g. ' + show(fast.witness);
+    if (level.hidden.length) {
+      const all = minCost(roomsOf(level), level.blocks, level.limit);
+      assert.equal(RQ.judge(all.witness, level).passed, true);
+      assert.equal(all.min, refCost);
+      line += '; min cost passing hidden rooms too: ' + all.min + ' e.g. ' + show(all.witness);
+    }
+    t.diagnostic(line);
+  }
+  t.diagnostic('level 6: ' + programCount(L(6).blocks, L(6).limit) + ' valid programs covered by pruned search');
+});

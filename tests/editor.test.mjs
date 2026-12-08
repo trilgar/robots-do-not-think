@@ -250,11 +250,11 @@ test('removing a container takes its contents along', () => {
 test('removing a block elsewhere keeps the cursor in the open container', () => {
   // the playtest case: a new empty «якщо» inside the loop is open, the old «якщо» after the loop is removed
   let s = E.load([rep(9, R), iff(T)]);
-  s = add(E.enter(s, [0]), 'if', L(5));
+  s = add(E.enter(s, [0]), 'if', L(6));
   same(s, { program: [rep(9, R, iff()), iff(T)], cursor: cur([0, 1], 0) });
   s = E.remove(s, [1]);
   same(s, { program: [rep(9, R, iff())], cursor: cur([0, 1], 0) }, 'the new if is still open');
-  s = add(s, 'take', L(5));
+  s = add(s, 'take', L(6));
   same(s.program, [rep(9, R, iff(T))]);
   // a block before the open container: the path shifts with it
   s = E.enter(E.load([R, D, rep(2, U, iff(T))]), [2, 1]);
@@ -417,6 +417,29 @@ test('insert refuses to go over the memory limit and changes nothing', () => {
   // after freeing a block there is room again
   s = E.remove(s, [0, 2]);
   assert.equal(E.insert(s, 'take', L(5)).ok, true);
+});
+
+// S6: an «if» with nothing inside does nothing, so it is only accepted together with room for its command
+test('an «if» needs two cells of memory: one for itself, one for the command inside', () => {
+  // level 5, memory 5: four blocks leave one cell
+  let s = addAll(E.load([]), ['repeat', 'right', 'right', 'right'], L(5));
+  assert.equal(RQ.cost(s.program), 4);
+  assert.equal(E.check(s, 'if', L(5)), 'pair');
+  const r = E.insert(s, 'if', L(5));
+  same([r.ok, r.code], [false, 'pair']);
+  assert.equal(r.state, s, 'nothing changes');
+  // a command still fits into that cell, a «repeat» too
+  assert.equal(E.check(s, 'take', L(5)), '');
+  assert.equal(E.check(E.close(s), 'repeat', L(5)), '');
+  // with two cells the «if» goes in; with none the answer is 'limit', as for every block
+  s = E.remove(s, [0, 2]);
+  assert.equal(E.check(s, 'if', L(5)), '');
+  s = addAll(s, ['if', 'take'], L(5));
+  assert.equal(RQ.cost(s.program), 5);
+  assert.equal(E.check(s, 'if', L(5)), 'limit');
+  // nesting is still reported first
+  s = E.enter(E.load([rep(2, R, iff(T))]), [0, 1]);
+  assert.equal(E.check(s, 'if', L(5)), 'nesting');
 });
 
 test('nesting is reported before the limit, an unknown block before both', () => {

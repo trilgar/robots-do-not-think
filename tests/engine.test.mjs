@@ -489,9 +489,12 @@ test('explain: a battery the robot drove over is traced to the step that brought
   // level 5 without any «if»
   x = why(5, [rep(7, R)]);
   same(x, { kind: 'locked', code: 'skip', path: null, lap: null, box: null, left: true, warn: [0, 0], place: { path: [0], index: 1, fits: true }, cut: null });
-  // the program simply ended before the flag, with a battery behind the robot
+  // the program simply ended before the flag, with a battery behind the robot (no «repeat», no memory for an
+  // «if» with a «take»: no place is given, see the S5 test below)
   x = why(5, [R, R, R, R]);
-  same(x, { kind: 'end', code: 'skip', path: null, lap: null, box: null, left: false, warn: [1], place: { path: [], index: 2, fits: false }, cut: null });
+  same(x, { kind: 'end', code: 'skip', path: null, lap: null, box: null, left: false, warn: [1], place: null, cut: null });
+  x = why(5, [R, R, R]);
+  same(x, { kind: 'end', code: 'skip', path: null, lap: null, box: null, left: false, warn: [1], place: { path: [], index: 2, fits: true }, cut: null });
   // the step that brought the robot there may stand before the loop
   x = why(5, [R, R, rep(5, R)]);
   assert.equal(x.code, 'skip');
@@ -603,7 +606,8 @@ test('explain: «skip» gives the place for an «if» right after the step onto 
   same(x.warn, [2, 1]);
   same(x.place, { path: [], index: 3, fits: true });
   // in a hidden room the place is reported the same way (the game does not open it there)
-  x = why(5, [R, rep(6, R, iff(T))], L(5).hidden[0]);
+  x = why(5, [R, R, rep(5, R)], L(5).hidden[0]);
+  same(x.warn, [0]);
   same(x.place, { path: [], index: 1, fits: false });
 });
 
@@ -636,12 +640,9 @@ test('explain: «skip» with full memory names one block to remove, or none', ()
   assert.equal(x.cut, null);
   same(x.place, { path: [0], index: 1, fits: false });
   // no single block helps: the place is still reported, with fits = false
-  x = why(5, [R, R, R, R, R]);
+  x = why(5, [R, R, rep(7, R)]);
   assert.equal(x.cut, null);
   same(x.place, { path: [], index: 2, fits: false });
-  x = why(5, [rep(7, R, R, iff(T))]);
-  assert.equal(x.cut, null);
-  same(x.place, { path: [0], index: 1, fits: false });
   // what the game does with the answer: remove the block (no hole), fill the place — and the program passes
   const follow = (n, program) => {
     const y = why(n, program);
@@ -659,6 +660,62 @@ test('explain: «skip» with full memory names one block to remove, or none', ()
   assert.equal(RQ.judge(follow(5, [rep(7, R)]).program, L(5)).passed, true);
   assert.equal(RQ.judge(follow(5, [rep(5, R, iff(R))]).program, L(5)).passed, false, 'the number of turns is still wrong');
   same(follow(5, [rep(5, R, iff(R))]).program, [rep(5, R, iff(T))]);
+});
+
+// S5: what helps when an «if» with a «take» does not fit into the memory, in this order
+test('explain: «skip» without memory for an «if» — a block to swap, a block that is simply too many, start over, or the place alone', () => {
+  // (a) a block to swap for the «if»: the block and the place (the round-4 answer)
+  let x = why(5, [rep(7, R), R, R]);
+  same(x.cut, [2]);
+  same(x.place, { path: [0], index: 1, fits: true });
+  // (b) one block is simply too many: without it the program wins with some number of turns. No place is given.
+  //     Level 5, the second «→» of the loop
+  x = why(5, [rep(4, R, iff(T), R)]);
+  assert.equal(x.code, 'skip');
+  same(x.cut, [0, 2]);
+  assert.equal(x.place, null);
+  let p = plain(RQ.ed.drop(RQ.ed.load([rep(4, R, iff(T), R)]), x.cut).program);
+  same(p, [rep(4, R, iff(T))]);
+  assert.equal(RQ.explain(p, L(5), RQ.run(p, L(5).map)).code, 'more', 'after the removal only the number of turns is wrong');
+  assert.equal(RQ.judge([rep(7, R, iff(T))], L(5)).passed, true);
+  // of two blocks that qualify, the last one
+  x = why(5, [rep(7, R, R, iff(T))]);
+  same(x.cut, [0, 1]);
+  assert.equal(x.place, null);
+  // a block before the loop, in a hidden room as well
+  x = why(5, [R, rep(6, R, iff(T))], L(5).hidden[0]);
+  same(x.cut, [0]);
+  assert.equal(x.place, null);
+  // (c) the level has «repeat» and the program has none: neither a block nor a place
+  x = why(5, [R, R, R, R, R]);
+  assert.equal(x.code, 'skip');
+  assert.equal(x.cut, null);
+  assert.equal(x.place, null);
+  x = why(6, [R, D, R, D, R, D, R]);
+  assert.equal(x.code, 'skip');
+  assert.equal(x.cut, null);
+  assert.equal(x.place, null);
+  // with room for the two blocks the place is given as before, «repeat» or not
+  x = why(5, [R, R, R]);
+  same(x.place, { path: [], index: 2, fits: true });
+  // (d) otherwise the place alone, with fits = false
+  x = why(5, [R, R, rep(7, R)]);
+  assert.equal(x.cut, null);
+  same(x.place, { path: [], index: 2, fits: false });
+  x = why(6, [rep(4, R, D), R, R, R]);
+  assert.equal(x.cut, null);
+  same(x.place, { path: [0], index: 1, fits: false });
+  // a level without «repeat» in its palette never gets (c)
+  const lvl = Object.assign({}, plain(L(5)), { blocks: L(5).blocks.filter(b => b !== 'repeat') });
+  p = [R, R, R, R, R];
+  x = plain(RQ.explain(p, lvl, RQ.run(p, lvl.map)));
+  same(x.place, { path: [], index: 2, fits: false });
+  // (a) comes before (b). Here both apply: without the «→» inside the «if» the program wins as it is, and without
+  // the whole «if» and with a new «if[take]» in its place it wins too; the game names the second
+  x = why(5, [rep(7, R, iff(T, R))]);
+  assert.equal(RQ.judge([rep(7, R, iff(T))], L(5)).passed, true);
+  same(x.cut, [0, 1]);
+  same(x.place, { path: [0], index: 1, fits: true });
 });
 
 // Q3: wrong order inside the loop
@@ -996,29 +1053,36 @@ test('minimum possible cost per level', t => {
   t.diagnostic('level 6: ' + programCount(L(6).blocks, L(6).limit) + ' valid programs covered by pruned search');
 });
 
-// ---------------------------------------------------------------- Q1: following the guidance of «skip» literally
+// ---------------------------------------------------------------- Q1, S5: following the guidance of «skip» literally
 
-// What the game does after a «skip» diagnosis, step by step: it crosses out one block and, once that block is
-// tapped, opens the place (cut); or it opens the place at once; the player fills it with «if» and «take».
+// What the game does after a «skip» diagnosis, step by step. When an «if» with a «take» fits, it opens the place and
+// the player fills it. When they do not fit: it crosses out a block that is simply too many (the player taps it,
+// nothing is added); or it crosses out a block and, once that is tapped, opens the place; or it highlights
+// «Очистити»; or it opens the place and leaves the rest to the player.
 // Returns [how the walk ended, steps made]:
 //   'win'    the program passes the level
 //   'room'   it wins the visible field and fails a hidden room (the game then names the room, not a place)
 //   a code   another diagnosis than «skip» on the visible field
-//   'full'   the memory is full and no single block is to blame: the place is open, the text asks the player
-//            to remove what is not needed («…але пам’ять повна: прибери зайве») — nothing to follow literally
+//   'wipe'   no «repeat» in the program and no memory for an «if»: «Очистити» is highlighted, the player starts over
+//   'full'   no memory and no single block to blame: the place is open, the text asks the player to remove what
+//            is not needed («…але на них бракує пам’яті: прибери зайве») — nothing to follow literally
 //   'cycle'  a program seen before in this walk;  'long'  still «skip» after four steps;  'bad'  a refused block
 function walk(level, program, first) {
   const E = RQ.ed, seen = new Set([JSON.stringify(program)]);
   let cur = program, x = first;
   for (let step = 1; ; step++) {
     let st = E.load(cur);
+    if (!x.place && !x.cut) return ['wipe', step - 1];
+    if (x.place && !x.cut && !x.place.fits) return ['full', step - 1];
     if (x.cut) st = E.drop(st, x.cut);
-    else if (!x.place.fits) return ['full', step - 1];
-    st = E.place(st, [x.place.path, x.place.index, 1]);
-    let r = E.insert(st, 'if', level);
-    if (r.ok) r = E.insert(r.state, 'take', level);
-    if (!r.ok) return ['bad', step];
-    cur = plain(r.state.program);
+    if (x.place) {
+      st = E.place(st, [x.place.path, x.place.index, 1]);
+      let r = E.insert(st, 'if', level);
+      if (r.ok) r = E.insert(r.state, 'take', level);
+      if (!r.ok) return ['bad', step];
+      st = r.state;
+    }
+    cur = plain(st.program);
     const key = JSON.stringify(cur);
     if (seen.has(key)) return ['cycle', step];
     seen.add(key);
@@ -1032,13 +1096,49 @@ function walk(level, program, first) {
   }
 }
 
+// A player who does not read and only follows what is marked: taps a crossed-out block, fills the open place with
+// «if» and «take» when the game wobbles «якщо» (they fit), presses the «+» that shakes, presses «Очистити» when it
+// is highlighted — and then stops. Returns how it ends: 'win', 'wipe' (the sheet is clean, the player starts over),
+// or 'stuck' (nothing marked to follow, a hidden room failed, or the same program again).
+function marks(level, program) {
+  const E = RQ.ed, seen = new Set();
+  let cur = program;
+  for (let step = 0; step < 12; step++) {
+    const key = JSON.stringify(cur);
+    if (seen.has(key)) return 'stuck';
+    seen.add(key);
+    const j = RQ.judge(cur, level);
+    if (j.passed) return 'win';
+    if (j.visible.status === 'win') return 'stuck';
+    const x = RQ.explain(cur, level, j.visible, level.map);
+    let st = E.load(cur);
+    if (x.code === 'skip') {
+      if (!x.place && !x.cut) return 'wipe';
+      if (x.place && !x.cut && !x.place.fits) return 'stuck';
+      if (x.cut) st = E.drop(st, x.cut);
+      if (x.place) {
+        st = E.place(st, [x.place.path, x.place.index, 1]);
+        let r = E.insert(st, 'if', level);
+        if (r.ok) r = E.insert(r.state, 'take', level);
+        if (!r.ok) return 'stuck';
+        st = r.state;
+      }
+    } else if (x.code === 'more') st = E.setCount(st, x.box, E.nodeAt(st.program, x.box).n + 1);
+    else if (x.code === 'bare') return 'wipe';
+    else if (x.path) st = x.code === 'extra' || x.code === 'late' ? E.drop(st, x.path) : E.remove(st, x.path);
+    else return 'stuck';
+    cur = plain(st.program);
+  }
+  return 'stuck';
+}
+
 // Every program of the level within its memory (opts.max: of cost up to max; opts.single: only programs that are
 // one «repeat») that gets «skip» on the visible field is walked. Prunings, both sound: a prefix that wins the
 // visible field or crashes before the flag never gets «skip», however it goes on; a prefix that crashes after
 // the locked flag runs the same way however it goes on, so its run is reused.
 function skipWalks(level, opts = {}) {
   const nodes = nodeGen(level.blocks), prog = [], max = opts.max || level.limit;
-  const out = { programs: 0, skip: 0, cut: 0, ends: {}, steps: 0, broken: [] };
+  const out = { programs: 0, skip: 0, cut: 0, ends: {}, steps: 0, broken: [], marks: {} };
   function one(res) {
     out.programs++;
     const x = RQ.explain(prog, level, res, level.map);
@@ -1048,6 +1148,8 @@ function skipWalks(level, opts = {}) {
     const [end, steps] = walk(level, plain(prog), x);
     out.ends[end] = (out.ends[end] || 0) + 1;
     out.steps = Math.max(out.steps, steps);
+    const m = marks(level, plain(prog));
+    out.marks[m] = (out.marks[m] || 0) + 1;
     if ((end === 'cycle' || end === 'long' || end === 'bad') && out.broken.length < 10) out.broken.push(end + ': ' + show(prog));
   }
   function tail(c, res) {
@@ -1072,13 +1174,18 @@ function skipWalks(level, opts = {}) {
 }
 
 const ends = o => Object.keys(o.ends).sort().map(k => k + ' ' + o.ends[k]).join(', ');
+const byMarks = o => 'a player who only follows the marks: ' + Object.keys(o.marks).sort().map(k => k + ' ' + o.marks[k]).join(', ');
 
 test('walk: following the «skip» guidance literally never goes in a circle (level 5, every program)', t => {
   const out = skipWalks(L(5));
   assert.deepEqual(out.broken, []);
   assert.ok(out.skip > 30000 && out.ends.win > 9000, 'the walk really ran');
   assert.ok(out.steps <= 4);
+  // S5: programs without «repeat» and without memory for an «if» end with «Очистити» highlighted
+  assert.ok(out.ends.wipe > 40, 'walks that end with «Очистити»: ' + out.ends.wipe);
+  assert.ok(out.marks.win > out.ends.win, 'a player who also presses the «+» that shakes wins more often');
   t.diagnostic('level 5: ' + out.skip + ' programs get «skip» (' + out.cut + ' with a block crossed out first); walks end: ' + ends(out) + '; longest walk: ' + out.steps + ' step(s)');
+  t.diagnostic('level 5, ' + byMarks(out));
 });
 
 // Level 6 has 571 836 735 programs within its memory; 38 million of them survive the prunings and take six minutes.
@@ -1091,5 +1198,6 @@ test('walk: following the «skip» guidance literally never goes in a circle (le
     assert.ok(out.skip > 1000 && out.ends.win > 100, name + ': the walk really ran');
     assert.ok(out.steps <= 4, name);
     t.diagnostic('level 6, ' + name + ': ' + out.skip + ' programs get «skip» (' + out.cut + ' with a block crossed out first); walks end: ' + ends(out) + '; longest walk: ' + out.steps + ' step(s)');
+    t.diagnostic('level 6, ' + name + ', ' + byMarks(out));
   }
 });

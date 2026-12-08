@@ -277,9 +277,17 @@ svg{display:block; overflow:visible; pointer-events:none}
   -webkit-clip-path:inset(13px 0 0 0); clip-path:inset(13px 0 0 0);
   -webkit-mask-image:linear-gradient(rgba(0,0,0,0) 14px, #000 25px); mask-image:linear-gradient(rgba(0,0,0,0) 14px, #000 25px);
 }
+/* так само блідне нижній край, коли частина програми схована нижче (клас sb) */
+.prog.sb{
+  -webkit-mask-image:linear-gradient(#000 calc(100% - 10px), rgba(0,0,0,0) calc(100% - 1px)); mask-image:linear-gradient(#000 calc(100% - 10px), rgba(0,0,0,0) calc(100% - 1px));
+}
+.prog.sc.sb{
+  -webkit-mask-image:linear-gradient(rgba(0,0,0,0) 14px, #000 25px, #000 calc(100% - 10px), rgba(0,0,0,0) calc(100% - 1px));
+  mask-image:linear-gradient(rgba(0,0,0,0) 14px, #000 25px, #000 calc(100% - 10px), rgba(0,0,0,0) calc(100% - 1px));
+}
 #pl{display:flex; flex-wrap:wrap; align-items:center; align-content:flex-start; padding-top:4px; min-height:calc(var(--u) * 2 + 21px)}
 .one #pl{min-height:calc(var(--u) + 8px)}
-#pl.shk, #pl .shk, .act .shk{animation:nudge .4s}
+#pl.shk, #pl .shk, .act .shk, .row .shk{animation:nudge .4s}
 #pl > *{flex:0 0 auto; margin:0 4px 5px 0}
 #pl > .cur:last-child{margin-right:0}
 #pl > .slip:nth-child(3n+1){transform:rotate(-1.6deg)}
@@ -345,8 +353,17 @@ svg{display:block; overflow:visible; pointer-events:none}
   border:2px dashed var(--ink); border-radius:var(--ra);
   background:rgba(255,254,250,.7); animation:pulse 1s ease-in-out infinite alternate;
 }
+/* місце для «якщо», яке відкрила гра (робот проїхав повз батарейку): та сама порожня комірка, а в ній олівцем —
+   блідий обрис зеленого блока */
+.cur.ins{display:flex; align-items:center; width:auto; padding:0 4px}
+.gi{
+  display:flex; align-items:center; height:calc(var(--u) - 18px); padding:0 2px 0 6px; white-space:nowrap;
+  font-size:calc(var(--fs) * .88); color:var(--pencil); background:rgba(191,232,159,.5);
+  border:1.4px dashed var(--pencil); border-radius:2px 1px 2px 6px; transform:rotate(.6deg);
+}
+.gi .ico{margin:0 1px 0 2px; opacity:.6}
 /* пам’ять повна: місце вставки видно, але воно перекреслене і не кличе додавати */
-.full .cur{
+.full .cur:not(.ins){
   animation:none; opacity:.45; border-color:var(--pencil);
   background:linear-gradient(to bottom right, rgba(89,96,121,0) 47%, var(--pencil) 48%, var(--pencil) 52%, rgba(89,96,121,0) 53%);
 }
@@ -367,12 +384,6 @@ svg{display:block; overflow:visible; pointer-events:none}
 #bad path{stroke-width:3}
 #bad .w{position:absolute; left:-2px; top:100%; width:calc(100% + 4px); height:8px; margin-top:-1px}
 #bad b{left:auto; right:-7px; top:auto; bottom:-8px; margin:0; transform:none; box-shadow:0 0 0 2px var(--paper)}
-/* блок не зайвий, на нього лише вказано: без хрестика, зі знаком «!» і обведений так само, як пропущена батарейка на полі */
-#bad.nx .x, #bad.nx .w{display:none}
-#bad.nx::before{
-  content:""; position:absolute; left:-3px; top:-3px; right:-3px; bottom:-3px;
-  border:2.4px solid var(--red); border-radius:48% 52% 50% 46% / 52% 46% 54% 48%; transform:rotate(-8deg);
-}
 
 /* ----- лінія відрізу ----- */
 .cut{height:6px; display:flex; align-items:center; margin:0 -3px 2px}
@@ -421,6 +432,8 @@ svg{display:block; overflow:visible; pointer-events:none}
 .clear .ud, .clear .ff, .un .er{display:none}
 .un .ud{display:block}
 .un{color:var(--ink); border-color:var(--ink)}
+/* пам’ять повна, блок не став: «Очистити» на мить підсвічується — ось чим звільнити місце */
+.clear.hl{color:var(--ink); background:var(--yellow); border:1.6px solid var(--ink); box-shadow:0 0 0 4px rgba(255,74,156,.75)}
 /* під час запуску на місці «Очистити» — «Швидше»: вмикає й вимикає подвійну швидкість */
 [data-state=run] .clear{color:var(--ink); background:var(--white); border:1.6px solid var(--ink); box-shadow:1.5px 2.5px 0 rgba(16,29,99,.30)}
 [data-state=run] .clear .er, [data-state=run] .clear .ud{display:none}
@@ -486,12 +499,13 @@ svg{display:block; overflow:visible; pointer-events:none}
 .ca .clear{color:var(--ink); border-color:var(--ink); background:var(--white)}
 .ca .start{font-size:21px}
 
-.tt .sheet{padding:13px 14px 9px}
-.tt .sheet > p{padding-top:5px}
+.tt .sheet{padding:10px 14px 8px}
+.tt .sheet > p{padding-top:4px}
 .tt .sheet > #cx{padding-top:2px}
 .tt .ch{margin-top:2px}
-.tt .ca{padding-top:7px}
-.tt .ca button{height:50px}
+.tt .cst svg{width:34px; height:34px}
+.tt .ca{padding-top:8px}
+.tt .ca button{height:48px}
 
 @media (max-width:350px){  /* вузький екран: три зірки вміщаються поруч із «Зараховано!» */
   .ch b{font-size:24px}
@@ -534,19 +548,21 @@ svg{display:block; overflow:visible; pointer-events:none}
 .fa button{height:48px}
 .fa .start{font-size:17px; letter-spacing:.03em; text-transform:none}
 .fa .clear{color:var(--ink); border-color:var(--ink)}
-/* запитання перед стиранням зірок: окремий рядок над кнопкою «Ні» (нею стає «Пройти ще раз», на тому самому місці) */
-#rq{display:grid; grid-template-columns:1fr auto; grid-gap:8px; align-items:center; font:italic 700 15.5px/1.1 var(--hand); color:var(--red)}
-#rq .clear{padding:0 14px; color:var(--red); border:1.6px solid var(--red); background:var(--white)}
+/* запитання перед стиранням зірок: окремий рядок над кнопкою «Ні» (нею стає «Пройти ще раз», на тому самому місці).
+   «Так, стерти» стоїть ліворуч, далі від місця, де щойно був палець («Далі» на картці — праворуч), і не торкається «Ні» */
+#rq{display:grid; grid-template-columns:auto 1fr; grid-gap:10px; align-items:center; margin-bottom:10px; font:italic 700 15.5px/1.1 var(--hand); color:var(--red)}
+#rq span{grid-area:1 / 2}
+#rq .clear{grid-area:1 / 1; padding:0 9px; color:var(--red); border:1.6px solid var(--red); background:var(--white)}
 /* підсумок не вміщається (низький екран і три кнопки): ті самі речі з меншими відступами */
 .tight .fr{padding:2px 0 0}
 .tight .fr > b{margin-top:7px; font-size:58px}
-.tight .rs{margin-top:8px}
-.tight .fst{margin-top:6px}
+.tight .rs{margin-top:6px}
+.tight .fst{margin-top:4px}
 .tight #link{height:50px}
 .tight h2{padding-top:0}
 .tight #did li{padding:1px 0 1px 26px}
-.tight #bridge{margin:5px 0 7px}
-.tight .fa{grid-gap:6px; margin-top:6px}
+.tight #bridge{margin:4px 0 5px}
+.tight .fa{grid-gap:6px; margin-top:4px}
 
 /* ----- телефон боком ----- */
 #rot{
@@ -593,7 +609,7 @@ svg{display:block; overflow:visible; pointer-events:none}
 .demo .rs{margin-top:17px}
 .demo #bridge{margin:8px 0 10px}
 .demo .fa{grid-template-columns:1fr 1fr}  /* «До рівня» і «Пройти ще раз» поруч: місця вшир вистачає */
-.demo #back, .demo #rq{grid-area:1 / 1}
+.demo #back, .demo #rq{grid-area:1 / 1; margin-bottom:0}
 .demo #rp{grid-area:1 / 2}  /* завжди праворуч: запитання ліворуч її не зсуває */
 /* вузький екран проєктора (4:3): підсумок із трьома рядками вміщається з меншими літерами */
 .demo .tight .fr > b{margin-top:10px; font-size:calc(var(--gw) * .13)}
@@ -879,7 +895,7 @@ var RQ = (function () {
   'use strict';
 
   var DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-  var HIDDEN_RUN = 'А тепер твоя програма в незнайомих кімнатах…';
+  var HIDDEN_RUN = 'А тепер твоя програма працює в незнайомих кімнатах…';
 
   function c(t) { return { t: t }; }
   function rep(n, body) { return { t: 'repeat', n: n, body: body }; }
@@ -895,7 +911,7 @@ var RQ = (function () {
       ref: [c('right'), c('right'), c('down'), c('down')],
       prefill: null, hidden: [],
       text: {
-        before: 'Робот не вміє думати. Він робить рівно те, що ти напишеш. Склади програму й тисни Старт',
+        before: 'Робот не вміє думати. Він робить саме те, що ти напишеш. Склади програму й тисни Старт',
         after: 'Це була твоя перша програма',
         hiddenRun: ''
       }
@@ -1104,7 +1120,7 @@ var RQ = (function () {
   }
 
   // Why a failed run failed, in terms the interface can explain. `res` is the result of run(program, rows).
-  // Returns { kind, code, path, lap, box, left, warn }:
+  // Returns { kind, code, path, lap, box, left, warn, place, cut }:
   //   kind  what happened: 'wall' | 'off' (drove off the grid) | 'take' | 'end' | 'locked'
   //   code  what to tell the player; the kind, or something more exact:
   //         'extra'  a wall or edge crash inside a «repeat» after its first turn, and one block of that «repeat»
@@ -1112,8 +1128,13 @@ var RQ = (function () {
   //                  which need not be the block the robot crashed on)
   //         'lap'    such a crash with no single block to blame: nothing is crossed out, box = the «repeat»
   //         'past'   the robot stood on the locked flag and drove on: whatever happened next, a battery was missed
-  //         'skip'   the run ended with batteries left, and the robot had stood on a battery and driven on
-  //                  without an «if» there: warn = the block that brought it onto that battery (the first time)
+  //         'late'   a wall or edge crash on the first turn of a «repeat», on a block that stands directly in it,
+  //                  and with that block moved to the end of the «repeat» the program wins the visible field and
+  //                  all rooms with some number of turns (path = that block); only on the visible field
+  //         'skip'   the run ended with batteries left (or the robot drove over the locked flag), and the robot
+  //                  had stood on a battery and driven on without an «if» there: warn = the block that brought it
+  //                  onto that battery (the first time), place = where an «if» with a «take» belongs, cut = a
+  //                  block to remove first when the memory is full
   //         'hollow' the run ended and the program has an empty «repeat» or «if» (box = its path)
   //         'still'  the robot never moved: every command sits in an «if» that did not fire
   //         'bare'   levels 3 and 4: the memory is full of arrows and there is no «repeat»
@@ -1122,11 +1143,19 @@ var RQ = (function () {
   //   path  the block to cross out, or null when no single block is to blame
   //   lap   { path, iter, of } when the crash happened inside a «repeat» after its first turn
   //   left  true when the batteries left on the field are the reason
-  //   warn  the block to mark without crossing it out (code 'skip'), otherwise null
+  //   warn  the step that brought the robot onto the battery it drove over (code 'skip'), otherwise null
+  //   place { path, index, fits } (code 'skip'): the place right after that step (right after the «if» the step
+  //         stands in, because an «if» cannot hold another one), as a cursor: the container and the index in it;
+  //         fits = an «if» with a «take» (two blocks) still fits into the memory there
+  //   cut   (code 'skip', the two blocks do not fit) one block, a whole «repeat» or «if» counts as one, without
+  //         which and with «if[take]» in the place the program fits the memory and wins the visible field and all
+  //         rooms with some number of turns; `place` is then given for the program without that block
+  //         (fits = true). Null when there is no such block: then place.fits is false
   function explain(program, level, res, rows) {
     var map = parseMap(rows || level.map), steps = res.steps, last = steps[steps.length - 1];
     var s = res.status, kind = s, path = res.failPath, loop = null, moved = false, ifs = false, past = false;
-    var lap = null, box = null, warn = null, code, d, i, k;
+    var lap = null, box = null, warn = null, place = null, cut = null, code, d, i, k;
+    var visible = !rows || rows === level.map, fields = [level.map].concat(level.hidden || []);
 
     // the same program wins once the «repeat» of step `loop` gets more turns
     function more() {
@@ -1174,6 +1203,77 @@ var RQ = (function () {
       return null;
     }
 
+    // the program wins the visible field and every room: as it is, or with another number of turns of one «repeat»
+    function winning(copy) {
+      var j, n, was;
+      function all() {
+        for (var f = 0; f < fields.length; f++) if (run(copy, fields[f]).status !== 'win') return false;
+        return true;
+      }
+      if (all()) return true;
+      for (j = 0; j < copy.length; j++) {
+        if (copy[j].t !== 'repeat') continue;
+        was = copy[j].n;
+        for (n = 2; n <= 9; n++) {
+          copy[j].n = n;
+          if (n !== was && all()) return true;
+        }
+        copy[j].n = was;
+      }
+      return false;
+    }
+
+    // The crash block `p` stands directly in a «repeat» and too early: moved to the end of that «repeat»,
+    // the program wins the visible field and all rooms with some number of turns from 2 to 9.
+    function early(p) {
+      var copy = clone(program), list = copy[p[0]].body, n;
+      if (p[1] === list.length - 1) return false;
+      list.push(list.splice(p[1], 1)[0]);
+      for (n = 2; n <= 9; n++) {
+        copy[p[0]].n = n;
+        if (fields.every(function (f) { return run(copy, f).status === 'win'; })) return true;
+      }
+      return false;
+    }
+
+    // where an «if» with a «take» belongs: right after the step `p`, or right after the «if» that step stands in
+    function spot(p) {
+      var parent = p.slice(0, -1), holder = parent.length ? nodeAt(program, parent) : null;
+      if (holder && holder.t === 'if') p = parent;
+      return { path: p.slice(0, -1), index: p[p.length - 1] + 1, fits: cost(program) + 2 <= level.limit };
+    }
+
+    // The memory is full. One block without which, and with «if[take]» in the place `at`, the program fits the
+    // memory and wins everywhere: { cut: its path, place: the place in the program without it }, or null.
+    // Not a block the place is in, and not the only block of a «repeat» or «if» (the whole one is tried instead).
+    // Of several, the last one in the program.
+    function spare(at) {
+      var all = [], total = cost(program), j, p, d, node, home, copy, to;
+      (function list(nodes, base) {
+        for (var m = 0; m < nodes.length; m++) {
+          all.push(base.concat(m));
+          if (nodes[m].body) list(nodes[m].body, base.concat(m));
+        }
+      })(program, []);
+      for (j = all.length; j--;) {
+        p = all[j];
+        d = p.length - 1;
+        node = nodeAt(program, p);
+        home = bodyAt(program, p.slice(0, d));
+        if (within(p, at.path) || (d && home.length === 1)) continue;
+        if (total - cost([node]) + 2 > level.limit) continue;
+        copy = clone(program);
+        bodyAt(copy, p.slice(0, d)).splice(p[d], 1);
+        // the indices after the removed block shift by one
+        to = { path: at.path.slice(), index: at.index, fits: true };
+        if (d === to.path.length) { if (within(p.slice(0, d), to.path) && p[d] < to.index) to.index--; }
+        else if (d < to.path.length && within(p.slice(0, d), to.path) && p[d] < to.path[d]) to.path[d]--;
+        bodyAt(copy, to.path).splice(to.index, 0, iff([c('take')]));
+        if (winning(copy)) return { cut: p, place: to };
+      }
+      return null;
+    }
+
     // the first empty container, depth first
     function hollow(nodes, base) {
       for (var j = 0, found; j < nodes.length; j++) {
@@ -1211,6 +1311,9 @@ var RQ = (function () {
       path = extra(lap.path[0]);
       code = path ? 'extra' : 'lap';
       if (!path) box = lap.path;
+    } else if (s === 'wall' && path && visible && path.length === 2 && loop && loop.iter === 1 &&
+      path[0] === loop.path[0] && program[path[0]].t === 'repeat' && early(path)) {
+      code = 'late';
     } else if (!path && !past) {
       // the run simply ended ('end' or 'locked'): look for what is wrong with the program itself
       if ((box = hollow(program, []))) code = 'hollow';
@@ -1229,8 +1332,18 @@ var RQ = (function () {
       }
       // nothing of the above, and batteries are left: maybe the robot drove right over one
       if (code === kind && res.final.left > 0 && (warn = skipped())) code = 'skip';
+    } else if (past && res.final.left > 0 && (warn = skipped())) code = 'skip';  // over the locked flag: the same reason
+    if (code === 'skip') {
+      place = spot(warn);
+      if (!place.fits && (k = spare(place))) {
+        cut = k.cut;
+        place = k.place;
+      }
     }
-    return { kind: kind, code: code, path: path, lap: lap, box: box, left: past || s === 'locked', warn: warn };
+    return {
+      kind: kind, code: code, path: path, lap: lap, box: box, left: past || s === 'locked', warn: warn,
+      place: place, cut: cut
+    };
   }
 
   function stars(r) {
@@ -1348,6 +1461,14 @@ var RQ = (function () {
     return at(program, p, cur.index, cur.gap, cur.fill);
   }
 
+  // removes the block at `path` and leaves no hole: the cursor goes to the end of the container the block was in
+  function drop(state, path) {
+    if (!nodeAt(state.program, path)) return state;
+    var program = clone(state.program), parent = path.slice(0, -1), body = bodyAt(program, parent);
+    body.splice(path[path.length - 1], 1);
+    return at(program, parent, body.length);
+  }
+
   // A tap on a block (for «repeat» and «if»: on the label). A command is removed. A container is never
   // removed by a tap that only meant to open it: with something inside it is entered (the interface asks
   // for a second tap before it removes one together with its contents); an empty one is entered first
@@ -1375,7 +1496,7 @@ var RQ = (function () {
   }
 
   var ed = {
-    load: load, clear: clear, insert: insert, remove: remove, tap: tap, close: close, toEnd: toEnd,
+    load: load, clear: clear, insert: insert, remove: remove, drop: drop, tap: tap, close: close, toEnd: toEnd,
     setCount: setCount, check: check, enter: enter, nodeAt: nodeAt, place: place
   };
 
@@ -1509,9 +1630,11 @@ var RQQRSVG = function (text, quiet) {
              курсор [data-cursor]; число повторів [data-count="шлях"] (не кнопка: «×4», під час запуску «2/4»;
              після аварії всередині «повторити» не на першому повторі — червоне «2/4», <b class="lap">,
              до першої правки), під ним у стікері кнопки [data-act="dec"] і [data-act="inc"] (− і +);
-             позначка червоною ручкою на блоці — #bad: хрестик зі знаком «!» (блок зайвий, натиск його прибере)
-             або, з класом nx, лише знак «!» в обводці (на блок вказано, він не зайвий); стікер «повторити»
-             з класом lp обведено цілком: аварія на пізнішому повторі, і жоден окремий блок не винен
+             позначка червоною ручкою на блоці — #bad: хрестик зі знаком «!» (натиск прибере блок; закреслений
+             «повторити» чи «якщо» закреслено цілком, і натиск будь-де по ньому прибирає його одразу); стікер
+             «повторити» з класом lp обведено цілком: аварія на пізнішому повторі, і жоден окремий блок не винен;
+             курсор із класом ins — місце для «якщо», яке відкрила гра (робот проїхав повз батарейку): у ньому
+             блідий обрис блока «якщо» (.gi); на потрібних блоках після такого запуску позначок немає
      дії     [data-act="run|clear|fast|close|toend|dec|inc|next|again|finish|back|replay|wipe|skip"]; «Далі →» у шапці — #nx (skip),
              «Очистити / Спочатку / Повернути» — #clr (клас un, поки можна повернути); під час запуску та сама
              кнопка — «Швидше» ([data-act="fast"], клас on — увімкнено ×2); «Пройти ще раз» — #rp (replay): вона
@@ -1524,6 +1647,8 @@ var RQQRSVG = function (text, quiet) {
      шапка   #hd (клас sm — тісно), завжди один рядок; праворуч #hc: або #nx «Далі →» (рівень уже зараховано,
              він не останній і картку сховано), або #fin «Завершити гру» (щойно пройдено хоч один рівень);
              під час запуску вони невидимі (visibility), але місце займають
+             #prog — клас sc: програму прокручено, верхній край блідне; sb — частина програми схована нижче,
+             блідне нижній край
      інше    #msg (aria-live; клас err — помилка, old — про минулий запуск, програму вже змінено;
              wd — довге повідомлення про помилку з рядками на всю ширину)
              #m2 — другий рядок олівцем: «Та сама програма…» або «Підказка: …» (порожній — не показано)
@@ -1534,16 +1659,18 @@ var RQQRSVG = function (text, quiet) {
              клас tt на #card — тісна картка (менші відступи, щоб не закривати поле)
              підсумок: #rank, #sc (шкала звань, поточне — у <b>), #fst, #dh + #did, #back, #rp
      Після переходу між екранами (картка, «Далі», «Ще раз») натиски 450 мс не діють, на підсумку — 1 с;
-     «Ще раз» на картці не діє перші 900 мс.
+     кнопки картки («Ще раз», «Далі →») не діють перші 900 мс і тоді, коли за 500 мс до натиску був іще один
+     дотик будь-де на екрані. #clr із класом hl — підсвічена на мить (блок не став, бо пам’ять повна).
 
    Шви для режиму ведучого — APP.go(i[, program]) відкриває рівень i (від 0); APP.load(program) кладе
    програму в редактор; APP.run() / APP.stop(); APP.finish() — підсумок; APP.fit() — перерахувати
    розміри; APP.state() → { level, state, program, best, passed }.
 
    Що саме сталося в невдалому запуску, визначає рушій: RQ.explain(program, level, res, rows) →
-   { kind, code, path, lap, box, left, warn }
-   (code: wall|off|take|end|locked|past|hollow|still|bare|more|after|extra|lap|skip; warn — шлях блока, на який
-   лише вказано: крок, що привів робота на батарейку, повз яку він проїхав);
+   { kind, code, path, lap, box, left, warn, place, cut }
+   (code: wall|off|take|end|locked|past|hollow|still|bare|more|after|extra|lap|late|skip; для skip: warn — крок,
+   що привів робота на батарейку, повз яку він проїхав; place — { path, index, fits }, місце для «якщо» одразу
+   після цього кроку; cut — блок, який треба спершу прибрати, бо пам’ять повна, або null);
    RQ.bare(program, level) — рівень 3 чи 4, а «повторити» в програмі немає: самі стрілки в пам’ять не вмістяться. */
 var CONFIG = {
   linkUrl: 'https://kibit.edu.ua/koledzh/kompiuterna-inzheneriia/',
@@ -1571,7 +1698,7 @@ var APP = (function () {
     wall: 'Бум. Стіна виявилась міцнішою за робота',
     off: 'Стоп! Далі зошит закінчується',
     take: 'Робот схопив порожнечу й завис. Бери батарейку, лише якщо вона тут є',
-    end: 'Програма закінчилась, а до прапорця ще йти',
+    end: 'Програма закінчилась, а до прапорця ще їхати',
     more: 'Робот не доїхав. Може, повторів замало? Додай повторів кнопкою «+»',
     still: 'Робот не зрушив: блоки в «якщо» працюють лише там, де є батарейка',
     locked: 'Прапорець замкнений: ще лишились батарейки',
@@ -1582,6 +1709,11 @@ var APP = (function () {
     nest: 'Сюди цей блок не можна. Спершу натисни «закрити»',
     fix: '. Натисни на закреслений блок\u00a0— він зникне',
     put: 'Тепер постав на це місце потрібну стрілку',
+    // закреслений блок був зайвий: дірки після нього не лишається
+    gone: 'Зайвий блок прибрано. Тисни Старт',
+    // аварія на першому повторі, а блок лише стоїть зарано: наприкінці «повторити» він на місці
+    late: '. Схоже, закреслений крок стоїть зарано: прибери його й додай у кінець',
+    lateNow: 'Тепер додай цей крок у кінець',
     // аварія всередині «повторити» не на першому повторі (# — номер повтору): або один блок там зайвий і саме його
     // закреслено, або жоден окремий блок не винен — тоді обведено весь стікер
     extra: ' на #-му повторі. Схоже, закреслений блок зайвий: натисни на нього',
@@ -1594,20 +1726,25 @@ var APP = (function () {
     hollowIfIn: 'У «якщо» порожньо. Додай усередину «взяти»',
     after: 'Блоки після «повторити» виконуються лише раз. Щоб додавати всередину, натисни на жовтий блок',
     past: 'Робот доїхав, але прапорець замкнений. Спершу збери всі батарейки',
-    // робот стояв на батарейці й поїхав далі без перевірки: знаком «!» позначено крок, який привів його на неї
-    skip: 'Робот пройшов повз батарейку. Одразу після цього кроку постав «якщо» зі «взяти»',
+    // Робот стояв на батарейці й поїхав далі без перевірки. Одразу після кроку, що привів його на неї, гра відкриває
+    // місце для «якщо». Якщо «якщо» зі «взяти» в пам’ять не вміщаються: спершу закреслено зайвий блок (skipCut,
+    // а коли його прибрано — skipNow); якщо такого блока немає — місце відкрите, а що прибрати, гравець шукає сам
+    skip: 'Робот проїхав повз батарейку. У порожнє місце постав «якщо» зі «взяти»',
+    skipCut: 'Робот проїхав повз батарейку, а пам’ять повна. Схоже, закреслений блок зайвий: натисни на нього',
+    skipNow: 'Тепер у порожнє місце постав «якщо» зі «взяти»',
+    skipFull: 'Робот проїхав повз батарейку. Тут потрібне «якщо» зі «взяти», але пам’ять повна: прибери зайве',
     same: 'Та сама програма\u00a0— той самий результат. Зміни хоч один блок',
     out: 'Наступні блоки стануть після «повторити». Назад усередину\u00a0— тисни на жовтий блок',
     outIf: 'Наступні блоки стануть після «якщо». Назад усередину\u00a0— тисни на зелений блок',
     all: '. Програма має працювати всюди',
-    over: 'Повторів було більше, ніж треба: робот зупинився на прапорці раніше',
+    over: 'Повторів було забагато: робот доїхав до прапорця раніше, ніж вони скінчились',
     arm: 'Щоб прибрати весь блок, натисни на нього ще раз',
     ban: 'Чудово, тут програма спрацювала!', ban2: 'А тепер перевірмо її в незнайомих кімнатах',
     // підпис під зірками на картці: за що їх дано і за що дають ті, яких бракує (# — скільки блоків у короткій програмі)
     got: 'рівень пройдено, програма коротка', got3: ', контрольна з першого разу',
     one: 'Ще одна зірка\u00a0— ', two: 'Ще дві зірки\u00a0— ', third: 'Третя зірка\u00a0— ',
     short: 'за програму з\u00a0#\u00a0блоків', first: 'за контрольну з першого разу',
-    lost: 'Третю зірку дають лише за контрольну з першого разу',
+    lost: 'Третю зірку дають лише за контрольну з першого разу', lost2: 'Третю дають лише за контрольну з першого разу',
     rooms: 'Програму перевірено ще в\u00a0# незнайомих кімнатах',
     replay: 'Пройти ще раз', sure: 'Точно? Зірки зникнуть', yes: 'Так, стерти', no: 'Ні'
   };
@@ -1629,7 +1766,9 @@ var APP = (function () {
   // після аварії, 'old' (сірий) після першої зміни програми, '' — звичайний; site: робот іще стоїть на місці аварії;
   // put: закреслений блок прибрано, гра просить поставити на його місце стрілку (рівні 1–2);
   // lap: { p, k, of, box } — аварія сталася на повторі k з of у стікері p (box: закресленого блока немає, обведено
-  // сам стікер); soft: позначений блок не закреслено, на ньому лише знак «!»;
+  // сам стікер); xtra: чому блок закреслено, якщо натиск має прибрати його без дірки ('extra' — зайвий, 'late' — стоїть
+  // зарано, 'cut' — зайвий, а після нього відкриється місце spot для «якщо»); ins: місце для «якщо», яке відкрила гра
+  // (курсор у ньому показує обрис блока), '' — такого місця немає;
   // hol: { p, f } — запуск закінчився через порожній стікер p (f — це «якщо»); sub: що в другому рядку ('same' | 'hint');
   // room: номер незнайомої кімнати на екрані (від 1), 0 — видиме поле; ticks: позначки пройдених кімнат;
   // fl: скільки невдалих запусків на рівні (за id), prev: програма останнього з них; told: де оголошення контрольної вже бачили;
@@ -1640,7 +1779,7 @@ var APP = (function () {
   var S = {
     lvl: 0, best: [], hf: {}, tag: '', fin: 0, card: 0,
     ed: E.load([]), state: 'edit', room: 0, ticks: [], map: null, mark: null, at: null,
-    fast: false, fresh: {}, ran: {}, crash: '', ck: '', site: 0, put: 0, lap: null, soft: 0, hol: null, sub: '', fl: {}, prev: '', told: {}, ban: null,
+    fast: false, fresh: {}, ran: {}, crash: '', ck: '', site: 0, put: 0, lap: null, xtra: '', spot: null, ins: '', hol: null, sub: '', fl: {}, prev: '', told: {}, ban: null,
     undo: null, un: 0, arm: null, done: 0, over: 0, k: null
   };
   // mhR: скільки місця зарезервовано під рядок повідомлень; banAt: коли з’явилось оголошення контрольної
@@ -1649,8 +1788,10 @@ var APP = (function () {
   // lockUntil: до цього моменту натиски не діють (щойно змінився екран); pd: де насправді торкнувся палець;
   // clrAt, endAt, addAt: коли востаннє спрацювала «Очистити», закінчився запуск, у програму став стікер (last);
   // deadAt: коли востаннє дотик не подіяв, бо екран щойно змінився; cardAt: коли з’явилась картка рівня;
-  // tapAt: коли натиск у програмі щось зсунув (soft: він лише переставив курсор, блоки на місці)
-  var lockUntil = 0, runAt = 0, closeAt = 0, clrAt = 0, endAt = 0, addAt = 0, last = '', armId = 0, sure = 0, sureAt = 0, deadAt = 0, cardAt = 0, soft = 0, pd = null;
+  // tapAt: коли натиск у програмі щось зсунув (soft: він лише переставив курсор, блоки на місці);
+  // dnAt: коли палець торкнувся екрана востаннє, calm: скільки мс минуло між цим дотиком і попереднім
+  var lockUntil = 0, runAt = 0, closeAt = 0, clrAt = 0, endAt = 0, addAt = 0, last = '', armId = 0, hlId = 0, sure = 0, sureAt = 0, deadAt = 0, cardAt = 0, soft = 0, pd = null;
+  var dnAt = 0, calm = 1e9;
   var XS = 4;  // у скільки разів швидше йде контрольна
   // DEMO: режим ведучого; Z: у скільки разів збільшено зошит; wide: палітра вміщається в один рядок
   var DEMO = /[?&]mode=demo(%20|\+|\s)*(&|$)/i.test(location.search), Z = 1, wide = false;
@@ -1719,9 +1860,11 @@ var APP = (function () {
   // Повідомлення про помилку стоїть праворуч від знака «!». Якщо так йому треба три рядки, а з рядками на всю
   // ширину (клас wd: знак «!» — на початку першого рядка) вистачає двох, воно стає саме так: менше місця
   // забирає в поля і програми.
+  // Висоту міряємо завжди без класу wd, тож той самий текст за тієї самої ширини щоразу займає стільки ж рядків.
   function span(el) {
-    var h = el.offsetHeight;
+    var h;
     el.classList.remove('wd');
+    h = el.offsetHeight;
     if (!el.classList.contains('err') || h < parseFloat(getComputedStyle(el).lineHeight) * 2.5) return;
     el.classList.add('wd');
     if (el.offsetHeight > h - 2) el.classList.remove('wd');
@@ -1981,17 +2124,41 @@ var APP = (function () {
   // Прокручує програму так, щоб блок (курсор, поточний чи закреслений) було видно.
   // whole: якщо блок лежить у «повторити» (чи стоїть у рядку поруч із ним) і стікер вміщається цілком,
   // видно має бути весь стікер із кнопками − +.
+  // Якщо стікер зависокий, разом із блоком видно мають бути його кнопки − і + (вони внизу стікера): коли так
+  // не вміщається з повним верхнім запасом, блок стає впритул під рядок повідомлень (лише коли whole — 1: місце
+  // для «якщо» після невдалого запуску має бути видно повністю, whole — 2); коли й так ні — видно сам блок.
   function see(el, whole) {
     if (!el) return;
-    var box = whole && (el.closest('.rep') || mate(el)), b = prog.getBoundingClientRect(), r, d;
-    if (box && box.offsetHeight > prog.clientHeight - 28) box = null;
-    r = (box || el).getBoundingClientRect();
-    if ((d = (r.bottom - b.bottom) / Z + 9) > 0) prog.scrollTop += d;
-    else if ((d = (r.top - b.top) / Z - 26) < 0) prog.scrollTop += d;
+    var box = whole && (el.closest('.rep') || mate(el)), b = prog.getBoundingClientRect(), r = el.getBoundingClientRect();
+    var top = r.top, bot = r.bottom, gap = 26, d, pm;
+    if (box && box.offsetHeight <= prog.clientHeight - 28) {
+      r = box.getBoundingClientRect();
+      top = r.top;
+      bot = r.bottom;
+    } else if (box && (pm = box.querySelector('.pm'))) {
+      d = (Math.max(bot, pm.getBoundingClientRect().bottom) - top) / Z + 10;
+      if (d + (whole === 1 ? 15 : 26) <= prog.clientHeight) {
+        bot = Math.max(bot, pm.getBoundingClientRect().bottom);
+        if (d + 26 > prog.clientHeight) gap = 15;
+      }
+    }
+    if ((d = (bot - b.bottom) / Z + 10) > 0) prog.scrollTop += d;
+    else if ((d = (top - b.top) / Z - gap) < 0) prog.scrollTop += d;
   }
 
-  // прокручена програма обрізається під рядком повідомлень (клас sc)
-  function edge() { prog.classList.toggle('sc', prog.scrollTop > 1); }
+  // прокручена програма обрізається під рядком повідомлень (клас sc); коли частина програми схована нижче,
+  // блідне й нижній край (клас sb) — видно, що програма прокручується
+  function edge() {
+    var a = pl.children, low = prog.getBoundingClientRect().bottom + Z, cut = false, i;
+    for (i = 0; i < a.length && !cut; i++) cut = a[i].getBoundingClientRect().bottom > low;
+    prog.classList.toggle('sc', prog.scrollTop > 1);
+    prog.classList.toggle('sb', cut);
+  }
+
+  // блок, позначений червоною ручкою: закреслений «повторити» чи «якщо» — увесь стікер
+  function marked() {
+    return S.mark == null ? null : q('[data-box="' + S.mark + '"]') || q('[data-path="' + S.mark + '"]');
+  }
 
   // найвищий стікер «повторити» в тому ж рядку програми, що й блок el
   function mate(el) {
@@ -2077,12 +2244,15 @@ var APP = (function () {
     css('--fy', Math.round((br.top - ar.top) / Z + top) + 'px');
     board.className = 'board ' + (top >= 26 ? 'hi' : 'lo') + (top >= 62 ? ' cap' : '');
     tags();
-    if (S.mark != null) see(q('[data-path="' + S.mark + '"]'));
-    else if (ring.hidden) see(q('[data-cursor]'), 1);
+    // після невдалого запуску видно має бути те, на що вказує повідомлення: закреслений блок; обведений «повторити»
+    // (якщо він зависокий — його напис і номер повтору); інакше курсор (зокрема місце для «якщо»)
+    if (S.mark != null) see(marked());
+    else if (S.lap && S.lap.box && (a = q('[data-box="' + S.lap.p + '"]'))) see(a.offsetHeight > prog.clientHeight - 40 ? a.querySelector('.rt') : a);
+    else if (ring.hidden) see(q('[data-cursor]'), S.ins ? 2 : 1);
     else see(S.at);
     edge();
     if (!ring.hidden) over(ring, S.at, 6);
-    if (S.mark != null) over(bad, q('[data-path="' + S.mark + '"]'), 2);
+    if (S.mark != null) over(bad, marked(), 2);
     if (!card.hidden) {
       card.className = '';
       card.style.minHeight = h - mw.offsetTop - 6 + 'px';  // скотч записки не закриває нижній ряд поля
@@ -2104,7 +2274,7 @@ var APP = (function () {
   function bodyHtml(nodes, path) {
     var c = S.ed.cursor, here = c.path.join() === path.join(), h = '', i;
     for (i = 0; i <= nodes.length; i++) {
-      if (here && c.index === i) h += '<i class="cur" data-cursor></i>';
+      if (here && c.index === i) h += S.ins ? '<i class="cur ins" data-cursor><b class="gi">якщо' + use('bat', 'ico') + '</b></i>' : '<i class="cur" data-cursor></i>';
       if (i < nodes.length) h += blockHtml(nodes[i], path.concat(i));
     }
     return h;
@@ -2184,8 +2354,12 @@ var APP = (function () {
     prog.classList.toggle('one', !box);
   }
 
-  // Будь-яка дія редактора проходить тут. keep: «Повернути» лишається попри зміну програми.
-  function edit(next, keep) {
+  // місце курсора в дірці (на місці прибраного блока чи у відкритому грою місці для «якщо»), інакше ''
+  function hole(c) { return c.gap ? c.path.join('.') + ':' + c.index : ''; }
+
+  // Будь-яка дія редактора проходить тут. keep: «Повернути» лишається попри зміну програми;
+  // then: що робити далі — цей текст стає в рядок повідомлень замість тексту про минулий запуск.
+  function edit(next, keep, then) {
     disarm();
     if (S.state === 'run' || S.state === 'won' || next === S.ed) return;
     var changed = next.program !== S.ed.program, c = next.cursor;
@@ -2196,13 +2370,16 @@ var APP = (function () {
       // «Повернути» переживає одну зайву дію (палець уже летів до кнопки) і програму з одного блока
       if (!keep && S.undo && ++S.un > 1 && RQ.cost(next.program) > 1) S.undo = null;
       // хрестик і номер повтору на стікері зникають; текст про минулий запуск і кімната лишаються до наступного запуску
-      if (S.state === 'fail') { S.mark = S.lap = null; bad.hidden = true; setState('edit'); }
+      if (S.state === 'fail') { S.mark = S.lap = S.spot = null; S.xtra = ''; bad.hidden = true; setState('edit'); }
       S.hol = null;
       if (S.site) home();  // робот повертається на старт: наступний запуск почнеться звідти
-      if (S.put) { S.put = 0; S.crash = ''; }  // на місце закресленого блока вже щось поставлено
-      if (fixed) { S.put = 1; S.crash = T.put; S.ck = ''; }
+      if (S.put && !--S.put) S.crash = '';  // те, про що просив текст, уже зроблено
+      if (fixed) then = T.put;
+      // «…постав «якщо» зі «взяти»» — це два блоки, тож цей текст переживає одну зміну програми
+      if (then) { S.put = then === T.skipNow ? 2 : 1; S.crash = then; S.ck = ''; }
       if (S.sub === 'same') sub('', '');  // програма вже не та сама
     }
+    if (S.ins !== hole(c)) S.ins = '';  // курсор уже не в місці для «якщо»: обрис блока зникає
     if (S.hol) S.crash = hollow();  // курсор зайшов у порожній блок чи вийшов із нього: текст каже, що робити тепер
     base();  // тимчасове повідомлення (пам’ять, «закрити») поступається звичайному
     store();
@@ -2221,7 +2398,9 @@ var APP = (function () {
     disarm();
     if (r.ok) {
       delete S.fresh[t];
-      last = r.state.cursor.path.length > S.ed.cursor.path.length ? t : '';  // у програму став «повторити» чи «якщо»
+      // у програму став «повторити» чи «якщо» або блок заповнив і закрив «якщо»: другий дотик подвійного натиску
+      // по тій самій кнопці не діє (він поставив би зайвий блок уже деінде)
+      last = r.state.cursor.path.length !== S.ed.cursor.path.length ? t : '';
       addAt = Date.now();
       return edit(r.state);
     }
@@ -2230,13 +2409,35 @@ var APP = (function () {
     say(r, 'err');
     jolt(pl, 'shk');
     if (r === T.bare) jolt(clr, 'shk');  // «Прибери їх» — це кнопка «Очистити»
-    if (r !== T.nest) jolt($('memw'), 'blink');
+    if (r !== T.nest) {
+      // пам’ять повна: щоразу хитається лічильник пам’яті й на мить підсвічується «Очистити»
+      jolt($('memw'), 'blink');
+      clr.classList.add('hl');
+      clearTimeout(hlId);
+      hlId = setTimeout(function () { clr.classList.remove('hl'); }, 900);
+    }
   }
 
   // запам’ятовує редактор, щоб його можна було повернути кнопкою «Повернути»
   function save(was) {
     S.undo = was;
     S.un = 0;
+  }
+
+  // Натиск по блоку, який гра закреслила як зайвий (або як такий, що стоїть зарано). Блок зникає одразу, хоч би
+  // це був і стікер із вмістом (його можна повернути), і дірки після нього не лишається: курсор іде в кінець
+  // того самого «повторити» (чи програми), а текст каже, що робити далі. Якщо блок закреслено, щоб звільнити
+  // пам’ять для «якщо» (cut), одразу відкривається місце для «якщо».
+  function strike() {
+    var was = S.ed, path = toPath(S.mark), node = E.nodeAt(was.program, path), kind = S.xtra, spot = S.spot;
+    var next = E.drop(was, path), full = node.body && node.body.length;
+    if (full) save(was);
+    if (kind === 'cut') {
+      next = E.place(next, [spot.path, spot.index, 1]);
+      S.ins = hole(next.cursor);
+    }
+    edit(next, full, kind === 'cut' ? T.skipNow : kind === 'late' ? T.lateNow : T.gone);
+    if (S.ins) jolt(pal.querySelector('[data-add="if"]'), 'shk');
   }
 
   // Натиск по блоку в програмі. Команду він прибирає. «Повторити» чи «якщо» з блоками всередині з першого разу
@@ -2363,8 +2564,9 @@ var APP = (function () {
     S.ticks = [];
     S.mark = S.at = S.lap = S.ban = S.hol = null;
     S.crash = '';
-    S.site = S.put = S.soft = 0;
-    bad.className = '';
+    S.site = S.put = 0;
+    S.xtra = S.ins = '';
+    S.spot = null;
     ring.hidden = bad.hidden = was.hidden = ban.hidden = true;
     sub('', '');
     $('okm').setAttribute('class', '');
@@ -2383,6 +2585,8 @@ var APP = (function () {
     // спрацював добре, тож закреслено не його, а зайвий блок (якщо без якогось одного програма проходить поле);
     // інакше не закреслено нічого й обведено весь стікер
     else if (c === 'extra' || c === 'lap') t = (x.kind === 'off' ? 'Стоп' : 'Бум') + T[c].replace('#', lap.iter);
+    else if (c === 'late') t = (x.kind === 'off' ? 'Стоп' : 'Бум') + T.late;
+    else if (c === 'skip') t = x.cut ? T.skipCut : x.place.fits ? T.skip : T.skipFull;
     else if (lap) t = T.lapTake.replace('#', lap.iter);
     else t = S.hol ? hollow() : T[c];
     S.lap = lap && { p: lap.path.join('.'), k: lap.iter, of: lap.of, box: c === 'lap' };
@@ -2390,11 +2594,20 @@ var APP = (function () {
     S.ck = 'err';
     S.site = 1;
     S.at = null;
-    // робот проїхав замкнений прапорець: винна пропущена батарейка, а не блок, на якому він потім зупинився.
-    // Робот пройшов повз батарейку (skip): крок, після якого треба було перевірити, позначено знаком «!» без хрестика
-    S.soft = !x.path && x.warn && !hidden ? 1 : 0;
-    S.mark = x.path ? x.path.join('.') : S.soft ? x.warn.join('.') : null;
-    bad.className = S.soft ? 'nx' : '';
+    // Робот проїхав замкнений прапорець: винна пропущена батарейка, а не блок, на якому він потім зупинився.
+    // Робот проїхав повз батарейку (skip): на потрібних блоках позначок немає. Одразу після кроку, що привів його
+    // на батарейку, відкривається місце для «якщо» (курсор стає туди, блоки після нього лишаються на місці).
+    // Коли пам’ять повна і є блок, без якого програма з «якщо» пройде, спершу закреслено його.
+    a = c === 'skip' && !hidden;
+    S.mark = x.path ? x.path.join('.') : a && x.cut ? x.cut.join('.') : null;
+    S.xtra = S.mark == null ? '' : c === 'extra' || c === 'late' ? c : x.cut ? 'cut' : '';
+    S.spot = S.xtra === 'cut' ? x.place : null;
+    S.ins = '';
+    if (a && !x.cut) {
+      S.ed = E.place(S.ed, [x.place.path, x.place.index, 1]);
+      S.ins = hole(S.ed.cursor);
+      store();
+    }
     ring.hidden = true;
     if (!res.failPath) pose('shrug');
     if (x.left) jolt(cell(m.flag.x, m.flag.y), 'deny');
@@ -2414,6 +2627,7 @@ var APP = (function () {
     S.prev = js;
     // показує, куди натиснути: «+» у стікері, сам порожній чи закритий стікер, «Очистити»
     if (!hidden) jolt(c === 'bare' ? clr : c === 'more' ? q(box + ' [data-act=inc]') : box && q(box), 'shk');
+    if (S.ins) jolt(pal.querySelector('[data-add="if"]'), 'shk');  // «якщо» в палітрі хитнулось: ось що ставити
   }
 
   function win() {
@@ -2442,7 +2656,7 @@ var APP = (function () {
     // бракує, за що її дають. Зірка за контрольну є, якщо контрольну пройдено з першого разу (hf); якщо хоч одна
     // кімната вже не вдалась, цю зірку на рівні не здобути — підпис лише називає правило.
     if (!miss) t = ':</b> ' + T.got + (k ? T.got3 : '');
-    else if (miss > 1) t = '.</b> ' + T.two + short + ' і ' + T.first;
+    else if (miss > 1) t = '.</b> ' + (hf === false ? T.one + short + '. ' + T.lost2 : T.two + short + ' і ' + T.first);
     else if (!k || hf === true) t = '.</b> ' + T.one + short;
     else t = '.</b> ' + (hf === false ? T.lost : T.third + T.first);
     $('cst').innerHTML = starsHtml(n, max);
@@ -2658,7 +2872,8 @@ var APP = (function () {
 
   // «Пройти ще раз» стирає всі зірки, тому спершу питає. Відповідь — дві окремі кнопки: «Ні» стає сама кнопка
   // «Пройти ще раз» (на тому самому місці, тож повторний дотик у ту саму точку нічого не зітре), а «Так, стерти»
-  // з’являється рядком вище, на місці «← До рівня». Натиск будь-де поза цими кнопками — теж «ні».
+  // з’являється рядком вище, біля лівого краю: не під «Далі» останньої картки і не впритул до «Ні».
+  // Натиск будь-де поза цими кнопками — теж «ні».
   function ask() {
     var f = $('final'), rp = $('rp'), y = rp.getBoundingClientRect().top;
     sure = 1;
@@ -2670,6 +2885,8 @@ var APP = (function () {
     tight();
     // рядок із запитанням додався над кнопкою: якщо підсумок прокручується, вона лишається під пальцем
     f.scrollTop += (rp.getBoundingClientRect().top - y) / Z;
+    // низький екран: «Ні» обрізана нижнім краєм — підсумок прокручується до кінця, обидві кнопки видно
+    if (rp.getBoundingClientRect().bottom > f.getBoundingClientRect().bottom + 1) f.scrollTop = f.scrollHeight;
   }
 
   function unsure() {
@@ -2691,8 +2908,10 @@ var APP = (function () {
       var old = S.ed, to = S.undo || (lv.prefill ? E.load(lv.prefill) : E.clear(old)), wipe = !S.undo;
       if (S.state === 'run' || S.state === 'won') return;
       if (wipe && JSON.stringify(to.program) === JSON.stringify(old.program)) return edit(E.toEnd(old));
-      if (S.undo) S.undo = null;
-      else {
+      if (S.undo) {
+        S.undo = null;
+        if (S.put) S.put = 1;  // блок повернуто: прохання «тепер постав…» уже не до речі
+      } else {
         save(old);
         // стерта програма — чистий аркуш: замість тексту про минулий запуск знову завдання (підказка, якщо була, лишається)
         S.crash = '';
@@ -2771,8 +2990,10 @@ var APP = (function () {
       // блок щойно зник, усе зсунулось: другий дотик у ту саму точку не має зачепити кнопку, що стала під пальцем.
       // Натиск, що лише переставив курсор (число хитнулось і кличе до − і +), кнопок − і + не глушить
       if (late && (a === 'toend' || ((a === 'dec' || a === 'inc') && !soft))) return;
-      // «Ще раз» на картці: палець, що цілився у «Швидше» наприкінці запуску, картку не закриває
-      if (a === 'again' && now - cardAt < 900) return;
+      // Кнопки картки («Ще раз», «Далі»): палець, що тицяв у «Швидше» до кінця запуску, картку не закриває й далі
+      // не веде. Натиск рахується, лише якщо картка висить уже 0,9 с і за пів секунди до нього екрана не торкались
+      // (ev.detail 0 — натиск із клавіатури: дотику в нього немає)
+      if ((a === 'again' || a === 'next') && (now - cardAt < 900 || (ev.detail && calm < 500))) return;
       if (a === 'close') { if (now - closeAt < 400) return; closeAt = now; }  // подвійний дотик закриває лише один блок
       // «Очистити»: другий дотик одразу після першого не діє (подвійний дотик стер би і тут-таки повернув),
       // як і дотик у мить, коли запуск щойно закінчився (палець цілився у «Швидше»)
@@ -2789,7 +3010,10 @@ var APP = (function () {
       if (S.state === 'run' || late) return;
       // блок зник або курсор перейшов в інший блок — усе зсунулось: другий дотик у ту саму точку нічого не чіпає
       a = S.ed;
-      if ((b = t.closest('[data-path]'))) tapBlock(b.getAttribute('data-path'));
+      if (S.ins && t.closest('[data-cursor]')) return;  // натиск по самому місцю для «якщо» його не закриває
+      // закреслений як зайвий блок: натиск будь-де по ньому (і по блоках усередині стікера) прибирає його цілком
+      if (S.xtra && (b = t.closest('[data-box="' + S.mark + '"], [data-path="' + S.mark + '"]'))) strike();
+      else if ((b = t.closest('[data-path]'))) tapBlock(b.getAttribute('data-path'));
       else if ((b = t.closest('[data-box]'))) {
         edit(E.enter(a, toPath(b.getAttribute('data-box'))));
         // число — не кнопка: натиск по ньому показує, чим його міняти
@@ -2814,8 +3038,10 @@ var APP = (function () {
 
   // де насправді торкнувся палець чи натиснула миша (pointerdown, а де його немає — touchstart)
   function down(ev) {
-    var o = ev.touches ? ev.touches[0] : ev;
-    pd = { x: o.clientX, y: o.clientY, t: Date.now(), m: ev.pointerType === 'mouse' };
+    var o = ev.touches ? ev.touches[0] : ev, now = Date.now();
+    pd = { x: o.clientX, y: o.clientY, t: now, m: ev.pointerType === 'mouse' };
+    // один дотик дає і pointerdown, і touchstart: другу подію того самого дотику не лічимо
+    if (now - dnAt > 40) { calm = now - dnAt; dnAt = now; }
   }
   D.addEventListener('pointerdown', down, true);
   D.addEventListener('touchstart', down, { capture: true, passive: true });
@@ -2875,8 +3101,8 @@ var APP = (function () {
     on = on == null ? !body.classList.contains('qrf') : on;
     body.classList.toggle('qrf', on);
     $('qb').firstChild.data = on ? 'Назад до гри' : 'QR на весь екран';
+    ufit();  // спершу адреса повертає свій розмір літер, потім QR забирає решту місця
     qsize();
-    ufit();
   }
 
   // заклик і адреса поруч із великим QR: літери зменшуються, поки найдовше слово не вміститься в колонку

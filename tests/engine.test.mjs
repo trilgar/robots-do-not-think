@@ -36,10 +36,10 @@ test('engine is self-contained and DOM-free', () => {
     ['LEVELS', 'bare', 'clone', 'cost', 'ed', 'explain', 'judge', 'maxStars', 'parseMap', 'rank', 'run', 'stars', 'validate']);
 });
 
-// Not a limit: the size is only reported. The page is one file by design; the target is about 100 KB.
+// Not a limit: the size is only reported. The page is one file by design and has no hard size limit.
 test('size of index.html (diagnostic)', t => {
   const bytes = Buffer.byteLength(html);
-  t.diagnostic('index.html: ' + bytes + ' bytes (' + (bytes / 1024).toFixed(1) + ' KB); target ~100 KB, not a hard limit');
+  t.diagnostic('index.html: ' + bytes + ' bytes (' + (bytes / 1024).toFixed(1) + ' KB); no hard limit');
   assert.ok(bytes > 0);
 });
 
@@ -47,7 +47,7 @@ test('level data matches the spec', () => {
   assert.equal(RQ.LEVELS.length, 6);
   same(RQ.LEVELS.map(l => l.id), [1, 2, 3, 4, 5, 6]);
   same(RQ.LEVELS.map(l => l.name), ['Перший запуск', 'Знайди баг', 'Мало пам’яті', 'Сходи', 'Якщо', 'Бос']);
-  same(RQ.LEVELS.map(l => l.concept), ['послідовність', 'налагодження', 'цикл', 'закономірність', 'умова', 'усе разом']);
+  same(RQ.LEVELS.map(l => l.concept), ['послідовність', 'налагодження', 'цикл', 'закономірність', 'умова', 'тестування']);
   same(RQ.LEVELS.map(l => l.limit), [6, 6, 3, 4, 5, 7]);
   same(RQ.LEVELS.map(l => l.hidden.length), [0, 0, 0, 0, 3, 2]);
   same(RQ.LEVELS.map(l => l.prefill === null), [true, false, true, true, true, true]);
@@ -102,7 +102,7 @@ test('level data matches the spec', () => {
       assert.ok(!/(^|[^а-яіїєґ])ти (щойно )?(не )?[а-яіїєґ]+(в|ла)([^а-яіїєґ]|$)/i.test(text), 'gendered past tense in: ' + text);
     }
   }
-  assert.equal(L(6).text.after, 'Твою програму перевірили тестувальники. Вона пройшла');
+  assert.equal(L(6).text.after, 'Твою програму перевірили тестувальники. Усе працює');
 });
 
 test('cost counts every node, nested ones included', () => {
@@ -369,22 +369,94 @@ test('judge combines validation, the visible room and hidden rooms', () => {
 const why = (n, program, rows) => plain(RQ.explain(program, L(n), RQ.run(program, rows || L(n).map), rows));
 
 test('explain: a plain crash names the block and the kind', () => {
-  same(why(2, L(2).prefill), { kind: 'wall', code: 'wall', path: [2], lap: null, box: null, left: false });
+  same(why(2, L(2).prefill), { kind: 'wall', code: 'wall', path: [2], lap: null, box: null, left: false, warn: null });
   // leaving the grid is its own kind
-  same(why(1, [R, R, R]), { kind: 'off', code: 'off', path: [2], lap: null, box: null, left: false });
-  same(why(5, [rep(7, R, T)]), { kind: 'take', code: 'take', path: [0, 1], lap: null, box: null, left: false });
-  // a crash on the first turn of a loop is a plain crash too
-  same(why(4, [rep(4, D, R)]), { kind: 'wall', code: 'wall', path: [0, 0], lap: null, box: null, left: false });
+  same(why(1, [R, R, R]), { kind: 'off', code: 'off', path: [2], lap: null, box: null, left: false, warn: null });
+  same(why(5, [rep(7, R, T)]), { kind: 'take', code: 'take', path: [0, 1], lap: null, box: null, left: false, warn: null });
+  // a crash on the first turn of a loop is a plain crash too: the block the robot crashed on is crossed out
+  same(why(4, [rep(4, D, R)]), { kind: 'wall', code: 'wall', path: [0, 0], lap: null, box: null, left: false, warn: null });
+  same(why(4, [rep(4, R, R, D)]), { kind: 'wall', code: 'wall', path: [0, 1], lap: null, box: null, left: false, warn: null });
+  same(why(4, [rep(4, D, D, R)]), { kind: 'wall', code: 'wall', path: [0, 0], lap: null, box: null, left: false, warn: null });
 });
 
-test('explain: a crash inside a repeat after its first turn reports the turn', () => {
-  // level 4 with one block too many: the first turn is fine, the second one starts with a bump
+// R1: the block the robot crashed on is not the one to blame when it worked a turn earlier
+test('explain: a crash inside a repeat after its first turn points at the block that is one too many', () => {
+  // level 4 with one block too many: the robot bumps on the FIRST «→» of turn 2, the extra block is the THIRD one
   let x = why(4, [rep(4, R, D, R)]);
-  assert.equal(x.code, 'wall');
-  same(x.path, [0, 0]);
+  same(x, { kind: 'wall', code: 'extra', path: [0, 2], lap: { path: [0], iter: 2, of: 4 }, box: null, left: false, warn: null });
+  assert.equal(RQ.run([rep(4, R, D, R)], L(4).map).failPath.join(), '0,0', 'the crash itself is on the first block');
+  // any number of turns from 2 to 9 counts: here the cured program needs four turns, not two
+  x = why(4, [rep(2, R, D, R)]);
+  assert.equal(x.code, 'extra');
+  same(x.path, [0, 2]);
+  same(x.lap, { path: [0], iter: 2, of: 2 });
+  // «↑» instead of the second «→»: the same block is extra
+  x = why(4, [rep(4, R, D, U)]);
+  assert.equal(x.code, 'extra');
+  same(x.path, [0, 2]);
+  // the extra block may stand in the middle of the body; an «if» with its contents is one block
+  // (this program does not fit the memory of level 6; the diagnosis does not depend on that)
+  x = why(6, [rep(4, R, iff(T), D, R, iff(T))]);
+  assert.equal(x.code, 'extra');
+  same(x.path, [0, 3]);
   same(x.lap, { path: [0], iter: 2, of: 4 });
-  // an empty grab on a later turn, inside an «if»-less loop
-  x = why(5, [R, rep(6, R, T)]);
+  // blocks before the loop stay where they are
+  x = why(4, [R, D, rep(3, R, D, R)]);
+  assert.equal(x.code, 'extra');
+  same(x.path, [2, 2]);
+  same(x.lap, { path: [2], iter: 2, of: 3 });
+  // a crash on the first turn stays a plain crash
+  assert.equal(why(4, [rep(4, R, U, D)]).code, 'off');
+  // Two blocks qualify (without either «→» the rest is «→ ↓», which wins): the last of them in the body is taken.
+  // The robot leaves the grid here, so the kind is 'off'.
+  const lvl = { map: ['R..', '#..', '##F'], blocks: ALL, limit: 9 }, p = [rep(2, R, R, D)], res = RQ.run(p, lvl.map);
+  assert.equal(res.status, 'wall');
+  same(res.failPath, [0, 0]);
+  for (const j of [0, 1]) assert.equal(RQ.run([rep(2, ...p[0].body.filter((_, i) => i !== j))], lvl.map).status, 'win');
+  assert.notEqual(RQ.run([rep(2, R, R)], lvl.map).status, 'win');
+  x = plain(RQ.explain(p, lvl, res));
+  same(x, { kind: 'off', code: 'extra', path: [0, 1], lap: { path: [0], iter: 2, of: 2 }, box: null, left: false, warn: null });
+});
+
+test('explain: a crash on a later turn with no single block to blame crosses out nothing', () => {
+  // level 4: «↓» is missing, nothing is extra (582 of the 1590 second-turn crashes on this level are like this)
+  let x = why(4, [rep(4, R)]);
+  same(x, { kind: 'wall', code: 'lap', path: null, lap: { path: [0], iter: 2, of: 4 }, box: [0], left: false, warn: null });
+  x = why(4, [R, D, rep(2, R)]);
+  assert.equal(x.code, 'lap');
+  assert.equal(x.path, null);
+  same(x.box, [2]);
+  same(x.lap, { path: [2], iter: 2, of: 2 });
+  // level 6 with the answer of level 5 carried over
+  x = why(6, [rep(4, R, iff(T))]);
+  assert.equal(x.code, 'lap');
+  assert.equal(x.path, null);
+  same(x.box, [0]);
+  // the edge of the grid instead of a wall
+  x = why(3, [R, rep(2, Lf)]);
+  same(x, { kind: 'off', code: 'lap', path: null, lap: { path: [1], iter: 2, of: 2 }, box: [1], left: false, warn: null });
+  // two blocks too many: removing one is not enough
+  x = why(4, [rep(4, R, D, U, Lf, R)]);
+  assert.equal(x.code, 'lap');
+  assert.equal(x.path, null);
+  // In a hidden room a block is «extra» only if without it the program wins the visible field as well.
+  // Here «→ ↓ →» wins the visible field and leaves the grid in the room on its second turn; «→ ↓» would win the
+  // room but not the visible field, so no block is crossed out.
+  const lvl = { map: ['R.##', '#..F'], blocks: ALL, limit: 9 }, rows = ['R.#', '#..', '##F'], p = [rep(2, R, D, R)];
+  assert.equal(RQ.run(p, lvl.map).status, 'win');
+  assert.equal(RQ.run([rep(2, R, D)], rows).status, 'win');
+  assert.notEqual(RQ.run([rep(2, R, D)], lvl.map).status, 'win');
+  x = plain(RQ.explain(p, lvl, RQ.run(p, rows), rows));
+  same(x, { kind: 'off', code: 'lap', path: null, lap: { path: [0], iter: 2, of: 2 }, box: [0], left: false, warn: null });
+  // the same crash on the visible field itself: there the last «→» is the extra block
+  x = plain(RQ.explain(p, { map: rows, blocks: ALL, limit: 9 }, RQ.run(p, rows)));
+  assert.equal(x.code, 'extra');
+  same(x.path, [0, 2]);
+});
+
+test('explain: a crash on a later turn inside an «if» or by an empty grab', () => {
+  // an empty grab on a later turn, inside an «if»-less loop: the grab itself is to blame, as before
+  let x = why(5, [R, rep(6, R, T)]);
   assert.equal(x.code, 'take');
   same(x.path, [1, 1]);
   same(x.lap, { path: [1], iter: 2, of: 6 });
@@ -396,18 +468,88 @@ test('explain: a crash inside a repeat after its first turn reports the turn', (
   x = why(3, [rep(2, R), D]);
   assert.equal(x.code, 'off');
   assert.equal(x.lap, null);
+  same(x.path, [1]);
+  // the diagnosis never changes the program or the result
+  const program = [rep(4, R, D, R)], copy = plain(program), res = RQ.run(program, L(4).map), before = JSON.stringify(res);
+  RQ.explain(program, L(4), res);
+  same(program, copy);
+  assert.equal(JSON.stringify(res), before);
+});
+
+// R2: the flag stays locked because the robot drove over a battery without checking it
+test('explain: a battery the robot drove over is traced to the step that brought it there', () => {
+  // level 6: «if» only after «↓»; the battery at (1,0) is reached by «→» and left by «↓»
+  let x = why(6, [rep(4, R, D, iff(T))]);
+  same(x, { kind: 'locked', code: 'skip', path: null, lap: null, box: null, left: true, warn: [0, 0] });
+  // «if» only after «→»: the first battery is taken, the one at (2,2) is reached by «↓»
+  x = why(6, [rep(4, R, iff(T), D)]);
+  assert.equal(x.code, 'skip');
+  same(x.warn, [0, 2]);
+  assert.equal(x.path, null, 'nothing is crossed out');
+  // level 5 without any «if»
+  x = why(5, [rep(7, R)]);
+  same(x, { kind: 'locked', code: 'skip', path: null, lap: null, box: null, left: true, warn: [0, 0] });
+  // the program simply ended before the flag, with a battery behind the robot
+  x = why(5, [R, R, R, R]);
+  same(x, { kind: 'end', code: 'skip', path: null, lap: null, box: null, left: false, warn: [1] });
+  // the step that brought the robot there may stand before the loop
+  x = why(5, [R, R, rep(5, R)]);
+  assert.equal(x.code, 'skip');
+  same(x.warn, [1]);
+  // in a hidden room as well: there the battery lies on the second cell
+  x = why(5, [R, rep(6, R, iff(T))], L(5).hidden[0]);
+  assert.equal(x.kind, 'locked');
+  assert.equal(x.code, 'skip');
+  same(x.warn, [0]);
+});
+
+test('explain: «skip» only when a battery cell was really left unchecked', () => {
+  // batteries left, but the robot never stood on one: today's text
+  let x = why(5, [R]);
+  assert.equal(x.code, 'end');
+  assert.equal(x.warn, null);
+  // the robot ended on a battery cell without leaving it
+  x = why(5, [R, R]);
+  assert.equal(x.code, 'end');
+  assert.equal(x.warn, null);
+  // every battery cell was checked; the flag is locked because the last battery was never reached... not possible on
+  // these maps, so: the loop is too short and more turns do win — the repeats hint, not «skip»
+  x = why(5, [rep(3, R, iff(T))]);
+  assert.equal(x.code, 'more');
+  assert.equal(x.warn, null);
+  // an «if» ran on the cell (its body does not take): the cell was checked, the plain text stays
+  x = why(5, [R, R, iff(R)]);
+  assert.equal(x.code, 'end');
+  assert.equal(x.warn, null);
+  // the first unchecked battery counts, not the first battery: here (2,0) is taken and (4,0) is driven over
+  x = why(5, [R, R, iff(T), R, R, R]);
+  assert.equal(x.code, 'skip');
+  same(x.warn, [4]);
+  // the more exact diagnoses keep their place: blocks after the loop, an empty «if», the flag driven over
+  assert.equal(why(5, [rep(7, R), iff(T)]).code, 'after');
+  assert.equal(why(5, [rep(7, R, iff())]).code, 'hollow');
+  assert.equal(why(5, [rep(8, R)]).code, 'past');
+  assert.equal(why(5, [rep(7, R), iff(T)]).warn, null);
+  // a crash is a crash
+  x = why(5, [R, R, R, U]);
+  assert.equal(x.code, 'off');
+  assert.equal(x.warn, null);
+  // levels without batteries never get it
+  assert.equal(why(1, [R]).warn, null);
+  assert.equal(why(3, [rep(2, R)]).warn, null);
 });
 
 test('explain: driving over the locked flag blames the missed battery, not a block', () => {
   // level 6: a battery is skipped, the loop has turns to spare and the robot leaves the grid
   let x = why(6, [rep(8, R, iff(T), D)]);
-  same(x, { kind: 'locked', code: 'past', path: null, lap: null, box: null, left: true });
+  same(x, { kind: 'locked', code: 'past', path: null, lap: null, box: null, left: true, warn: null });
   // the same when the robot stops beyond the flag without a crash
   x = why(5, [rep(7, R), Lf]);
-  same(x, { kind: 'locked', code: 'past', path: null, lap: null, box: null, left: true });
-  // standing on the locked flag at the end is the plain «locked»
+  same(x, { kind: 'locked', code: 'past', path: null, lap: null, box: null, left: true, warn: null });
+  // standing on the locked flag at the end is «locked» (here with the reason: the batteries were driven over)
   x = why(5, [rep(7, R)]);
-  same(x, { kind: 'locked', code: 'locked', path: null, lap: null, box: null, left: true });
+  assert.equal(x.kind, 'locked');
+  assert.equal(x.left, true);
   // in a hidden room as well
   x = why(5, [R, rep(7, R, iff(T))], L(5).hidden[0]);
   assert.equal(x.kind, 'locked');
@@ -452,8 +594,8 @@ test('explain: blocks after a repeat that only run once', () => {
   assert.equal(x.kind, 'locked');
   assert.equal(x.code, 'after');
   same(x.box, [0]);
-  // a plain arrow after the loop does not explain a locked flag
-  assert.equal(why(5, [rep(6, R), R]).code, 'locked');
+  // a plain arrow after the loop does not explain a locked flag (the batteries the robot drove over do)
+  assert.equal(why(5, [rep(6, R), R]).code, 'skip');
   // a second loop is not «a block after the loop»
   x = why(3, [rep(2, R), rep(2, R)]);
   assert.equal(x.code, 'more');

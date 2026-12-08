@@ -20,6 +20,8 @@ const iff = (...body) => ({ t: 'if', body });
 const cur = (path, index) => ({ path, index });
 // the cursor sits in the hole left by a removed block
 const gap = (path, index) => ({ path, index, gap: true });
+// the cursor is inside a container that was put into such a hole (fill = depth of that container)
+const fill = (path, index, d) => ({ path, index, fill: d });
 
 // insert that must succeed
 function add(state, type, level) {
@@ -167,14 +169,52 @@ test('a block put into the hole of a removed one: the cursor then jumps to the e
   same(s.cursor, gap([0], 0));
   s = add(s, 'left', L(6));
   same(s, { program: [rep(3, Lf, D, U), Lf], cursor: cur([0], 3) });
-  // a container put into the hole opens as usual
+  // a container put into the hole opens as usual (and remembers that it fills a hole)
   s = add(E.remove(E.load([R, D, U]), [1]), 'repeat', L(3));
-  same(s, { program: [R, rep(2), U], cursor: cur([1], 0) });
+  same(s, { program: [R, rep(2), U], cursor: fill([1], 0, 1) });
   // the only command of an if replaced: the if closes itself again
   s = E.remove(E.load([rep(4, R, iff(T), D)]), [0, 1, 0]);
   same(s.cursor, gap([0, 1], 0));
   s = add(s, 'take', L(6));
   same(s, { program: [rep(4, R, iff(T), D)], cursor: cur([0], 2) });
+});
+
+test('a container put into the hole: when the cursor leaves it, typing goes on at the end of the parent', () => {
+  // «якщо» + «взяти» in place of a removed «взяти» inside a loop: the same as a plain block typed into the hole
+  let s = E.remove(E.enter(E.load([rep(4, R, T, D)]), [0]), [0, 1]);
+  same(s.cursor, gap([0], 1));
+  s = add(s, 'if', L(6));
+  same(s, { program: [rep(4, R, iff(), D)], cursor: fill([0, 1], 0, 2) });
+  s = add(s, 'take', L(6));
+  same(s, { program: [rep(4, R, iff(T), D)], cursor: cur([0], 3) }, 'the cursor is at the end of the loop, not in the middle');
+  s = add(s, 'left', L(6));
+  same(s.program, [rep(4, R, iff(T), D, Lf)]);
+  // «повторити» typed into a hole at the top level and then closed: the cursor goes to the end of the program
+  s = add(E.remove(E.load([R, D, U]), [1]), 'repeat', L(4));
+  s = add(s, 'left', L(4));
+  same(s, { program: [R, rep(2, Lf), U], cursor: fill([1], 1, 1) }, 'typing inside goes on in order');
+  s = E.close(s);
+  same(s, { program: [R, rep(2, Lf), U], cursor: cur([], 3) });
+  // an «if» inside that «повторити» closes into the loop; the loop still knows it fills a hole
+  s = add(E.remove(E.load([R, D, U]), [1]), 'repeat', L(6));
+  s = addAll(s, ['if', 'take'], L(6));
+  same(s, { program: [R, rep(2, iff(T)), U], cursor: fill([1], 1, 1) });
+  same(E.close(s).cursor, cur([], 3));
+  // a container typed at an ordinary place closes right after itself
+  s = E.close(add(E.place(E.load([R, D, U]), [[], 1]), 'repeat', L(4)));
+  same(s, { program: [R, rep(2), D, U], cursor: cur([], 2) });
+  // the mark does not outlive a move by hand, and survives a count change and a removal elsewhere
+  s = add(E.remove(E.load([R, D, U, Lf]), [1]), 'repeat', L(4));
+  assert.equal(E.toEnd(s).cursor.fill, undefined);
+  assert.equal(E.enter(s, [1]).cursor.fill, undefined);
+  same(E.setCount(s, [1], 5).cursor, fill([1], 0, 1));
+  same(E.remove(s, [3]).cursor, fill([1], 0, 1));
+  same(E.remove(s, [0]).cursor, fill([0], 0, 1));
+  // a stored cursor brings the mark back; a wrong one is dropped
+  same(E.place(s, [[1], 0, 0, 1]).cursor, fill([1], 0, 1));
+  same(E.place(s, [[1], 0, 0, 2]).cursor, cur([1], 0));
+  same(E.place(s, [[1], 0, 0, 'x']).cursor, cur([1], 0));
+  same(E.place(s, [[], 1, 0, 1]).cursor, cur([], 1));
 });
 
 test('the hole is forgotten as soon as the cursor is moved by hand', () => {
@@ -234,20 +274,38 @@ test('removing a block elsewhere keeps the cursor in the open container', () => 
   same(E.remove(s, [1]).cursor, gap([], 1));
 });
 
-test('a tap on a block: commands and empty containers go away, a filled container is entered', () => {
+test('a tap on a block: a command goes away; a container is entered, and only an empty one with the cursor in it is removed', () => {
   const s = E.load([R, rep(3, D, iff(T)), iff(), rep(2)]);
   same(E.tap(s, [0]), { program: [rep(3, D, iff(T)), iff(), rep(2)], cursor: gap([], 0) });
-  same(E.tap(s, [1]), { program: s.program, cursor: cur([1], 2) }, 'a filled repeat is not deleted');
-  same(E.tap(s, [1, 1]), { program: s.program, cursor: cur([1, 1], 1) }, 'a filled if is not deleted');
   same(E.tap(s, [1, 0]).program, [R, rep(3, iff(T)), iff(), rep(2)]);
-  same(E.tap(s, [2]).program, [R, rep(3, D, iff(T)), rep(2)], 'an empty if is removed');
-  same(E.tap(s, [3]).program, [R, rep(3, D, iff(T)), iff()], 'an empty repeat is removed');
+  // a container with something inside is never removed by a tap, wherever the cursor is
+  same(E.tap(s, [1]), { program: s.program, cursor: cur([1], 2) }, 'a filled repeat is entered');
+  same(E.tap(E.tap(s, [1]), [1]), { program: s.program, cursor: cur([1], 2) }, 'and a second tap changes nothing');
+  same(E.tap(s, [1, 1]), { program: s.program, cursor: cur([1, 1], 1) }, 'a filled if is entered');
+  same(E.tap(E.tap(s, [1, 1]), [1, 1]).program, s.program);
+  // an empty container: the first tap enters it, a tap while the cursor is in it removes it
+  same(E.tap(s, [2]), { program: s.program, cursor: cur([2], 0) }, 'an empty if is entered first');
+  same(E.tap(E.tap(s, [2]), [2]), { program: [R, rep(3, D, iff(T)), rep(2)], cursor: gap([], 2) }, 'then removed');
+  same(E.tap(s, [3]), { program: s.program, cursor: cur([3], 0) }, 'an empty repeat is entered first');
+  same(E.tap(E.tap(s, [3]), [3]).program, [R, rep(3, D, iff(T)), iff()], 'then removed');
+  // a block that was just typed has the cursor in it: one tap takes it back
+  same(E.tap(add(E.load([R]), 'repeat', L(3)), [1]), { program: [R], cursor: gap([], 1) });
+  // the cursor in a container around or inside the empty one does not count as «in it»
+  const inner = add(E.enter(E.load([rep(2, R)]), [0]), 'if', L(5));
+  same(E.tap(E.close(inner), [0, 1]).program, [rep(2, R, iff())], 'the cursor is in the repeat around it: entered');
+  same(E.tap(inner, [0, 1]).program, [rep(2, R)]);
   assert.equal(E.tap(s, [9]), s);
   // emptied block by block, the container can then be removed
   let t = E.tap(E.tap(s, [1, 1, 0]), [1, 1]);
   same(t.program, [R, rep(3, D), iff(), rep(2)]);
-  t = E.tap(E.tap(t, [1, 0]), [1]);
+  t = E.tap(E.tap(E.tap(t, [1, 0]), [1]), [1]);
   same(t.program, [R, iff(), rep(2)]);
+});
+
+test('load keeps the known fields only: a stray count on a command is dropped', () => {
+  const s = E.load([{ t: 'right', n: 5, x: 1 }, { t: 'repeat', n: 3, body: [{ t: 'down', n: 2 }], junk: true }, { t: 'if', n: 4, body: [] }]);
+  assert.deepEqual(plain(s.program), [R, rep(3, D), iff()]);
+  assert.deepEqual(plain(RQ.clone([{ t: 'take', n: 9 }])), [T]);
 });
 
 test('place restores a stored cursor only when it points into the program', () => {

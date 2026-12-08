@@ -33,7 +33,7 @@ test('engine is self-contained and DOM-free', () => {
   assert.ok(!/\?\.[^\d]|\?\?|\{\s*\.\.\./.test(src), 'engine must stay within ES2017 syntax');
   assert.ok(!src.includes('</script'), 'engine must not contain a closing script tag');
   assert.deepEqual(Object.keys(RQ).sort(),
-    ['LEVELS', 'clone', 'cost', 'ed', 'judge', 'maxStars', 'parseMap', 'rank', 'run', 'stars', 'validate']);
+    ['LEVELS', 'bare', 'clone', 'cost', 'ed', 'explain', 'judge', 'maxStars', 'parseMap', 'rank', 'run', 'stars', 'validate']);
 });
 
 // Not a limit: the size is only reported. The page is one file by design; the target is about 100 KB.
@@ -85,11 +85,11 @@ test('level data matches the spec', () => {
     assert.equal(typeof level.text.before, 'string');
     assert.equal(Boolean(level.text.hiddenRun), level.hidden.length > 0);
   }
-  assert.equal(L(1).text.before, 'Робот не вміє думати. Він робить рівно те, що ти напишеш. Склади програму і тисни Старт');
+  assert.equal(L(1).text.before, 'Робот не вміє думати. Він робить рівно те, що ти напишеш. Склади програму й тисни Старт');
   assert.equal(L(6).text.before, 'Останній рівень. Тут знадобиться все, що ти вже вмієш');
   assert.equal(L(5).text.hiddenRun, 'А тепер твоя програма в незнайомих кімнатах…');
   assert.equal(L(6).text.hiddenRun, L(5).text.hiddenRun);
-  assert.equal(L(2).text.before, 'Цю програму написав хтось до тебе. Вона не працює. Запусти і подивись, де саме');
+  assert.equal(L(2).text.before, 'Цю програму написав хтось до тебе. Вона не працює. Запусти й подивись, де саме');
   assert.equal(L(2).text.after, 'Баг знайдено й виправлено. Програмісти роблять це щодня');
   assert.equal(L(5).text.after, 'Батарейки лежали невідомо де, а програма впоралась. Для цього й потрібні умови');
   // no line may start with a dash: the space before «—» is a non-breaking one
@@ -361,6 +361,128 @@ test('judge combines validation, the visible room and hidden rooms', () => {
   same(j.hidden, []);
   assert.equal(j.passed, true);
   assert.equal(j.visible.status, 'win');
+});
+
+// ---------------------------------------------------------------- what to tell the player after a failed run
+
+// explain() for a program on the visible field of level n (or on the given room)
+const why = (n, program, rows) => plain(RQ.explain(program, L(n), RQ.run(program, rows || L(n).map), rows));
+
+test('explain: a plain crash names the block and the kind', () => {
+  same(why(2, L(2).prefill), { kind: 'wall', code: 'wall', path: [2], lap: null, box: null, left: false });
+  // leaving the grid is its own kind
+  same(why(1, [R, R, R]), { kind: 'off', code: 'off', path: [2], lap: null, box: null, left: false });
+  same(why(5, [rep(7, R, T)]), { kind: 'take', code: 'take', path: [0, 1], lap: null, box: null, left: false });
+  // a crash on the first turn of a loop is a plain crash too
+  same(why(4, [rep(4, D, R)]), { kind: 'wall', code: 'wall', path: [0, 0], lap: null, box: null, left: false });
+});
+
+test('explain: a crash inside a repeat after its first turn reports the turn', () => {
+  // level 4 with one block too many: the first turn is fine, the second one starts with a bump
+  let x = why(4, [rep(4, R, D, R)]);
+  assert.equal(x.code, 'wall');
+  same(x.path, [0, 0]);
+  same(x.lap, { path: [0], iter: 2, of: 4 });
+  // an empty grab on a later turn, inside an «if»-less loop
+  x = why(5, [R, rep(6, R, T)]);
+  assert.equal(x.code, 'take');
+  same(x.path, [1, 1]);
+  same(x.lap, { path: [1], iter: 2, of: 6 });
+  // the same inside an «if» inside the loop: a battery under the robot, then «take» twice
+  x = why(5, [rep(6, R, iff(T, T))]);
+  same(x.path, [0, 1, 1]);
+  same(x.lap, { path: [0], iter: 2, of: 6 });
+  // a crash after the loop has finished is not «on a turn»
+  x = why(3, [rep(2, R), D]);
+  assert.equal(x.code, 'off');
+  assert.equal(x.lap, null);
+});
+
+test('explain: driving over the locked flag blames the missed battery, not a block', () => {
+  // level 6: a battery is skipped, the loop has turns to spare and the robot leaves the grid
+  let x = why(6, [rep(8, R, iff(T), D)]);
+  same(x, { kind: 'locked', code: 'past', path: null, lap: null, box: null, left: true });
+  // the same when the robot stops beyond the flag without a crash
+  x = why(5, [rep(7, R), Lf]);
+  same(x, { kind: 'locked', code: 'past', path: null, lap: null, box: null, left: true });
+  // standing on the locked flag at the end is the plain «locked»
+  x = why(5, [rep(7, R)]);
+  same(x, { kind: 'locked', code: 'locked', path: null, lap: null, box: null, left: true });
+  // in a hidden room as well
+  x = why(5, [R, rep(7, R, iff(T))], L(5).hidden[0]);
+  assert.equal(x.kind, 'locked');
+  assert.equal(x.path, null);
+});
+
+test('explain: an empty repeat or if is named before anything else', () => {
+  let x = why(3, [R, R, rep(4)]);
+  assert.equal(x.code, 'hollow');
+  same(x.box, [2]);
+  x = why(5, [rep(7, R, iff())]);
+  assert.equal(x.kind, 'locked');
+  assert.equal(x.code, 'hollow');
+  same(x.box, [0, 1]);
+  // a crash is still a crash
+  x = why(3, [rep(4), D]);
+  assert.equal(x.code, 'off');
+  assert.equal(x.box, null);
+});
+
+test('explain: more turns are suggested only when they can help', () => {
+  let x = why(3, [rep(2, R)]);
+  assert.equal(x.code, 'more');
+  same(x.box, [0]);
+  // a block after the loop, but more turns alone do win: still «more»
+  x = why(3, [rep(2, R), R]);
+  assert.equal(x.code, 'more');
+  same(x.box, [0]);
+  // nine turns already: nothing to add
+  assert.equal(why(5, [rep(9, R, Lf)]).code, 'end');
+  // no loop at all
+  assert.equal(why(1, [R]).code, 'end');
+});
+
+test('explain: blocks after a repeat that only run once', () => {
+  // level 5: the «if» was put after the loop, no number of turns wins
+  let x = why(5, [rep(2, R), iff(T)]);
+  assert.equal(x.code, 'after');
+  same(x.box, [0]);
+  // the robot reached the locked flag and the battery blocks stand after the loop
+  x = why(5, [rep(7, R), iff(T)]);
+  assert.equal(x.kind, 'locked');
+  assert.equal(x.code, 'after');
+  same(x.box, [0]);
+  // a plain arrow after the loop does not explain a locked flag
+  assert.equal(why(5, [rep(6, R), R]).code, 'locked');
+  // a second loop is not «a block after the loop»
+  x = why(3, [rep(2, R), rep(2, R)]);
+  assert.equal(x.code, 'more');
+  same(x.box, [1]);
+  // blocks before the loop are fine
+  assert.equal(why(3, [R, rep(2, R)]).code, 'more');
+});
+
+test('explain: levels 3 and 4 with the memory full of arrows', () => {
+  assert.equal(RQ.bare([R, R, R], L(3)), true);
+  assert.equal(RQ.bare([R, rep(2, R)], L(3)), false);
+  assert.equal(RQ.bare([R, R, R], L(1)), false, 'no repeat on the level');
+  assert.equal(RQ.bare([R, R, R], L(5)), false, 'levels with «if» get the plain message');
+  assert.equal(why(3, [R, R, R]).code, 'bare');
+  assert.equal(why(4, [R, D, R, D]).code, 'bare');
+  assert.equal(why(3, [R, R]).code, 'end', 'memory not full yet');
+  assert.equal(why(1, [R, R, D, U, D, U]).code, 'end');
+});
+
+test('explain: a robot that never moved', () => {
+  assert.equal(why(5, [iff(T)]).code, 'still');
+  assert.equal(why(5, [rep(3, iff(T))]).code, 'still');
+});
+
+test('explain never touches its arguments', () => {
+  const program = [rep(2, R), iff(T)], copy = plain(program), res = RQ.run(program, L(5).map), before = JSON.stringify(res);
+  RQ.explain(program, L(5), res);
+  same(program, copy);
+  assert.equal(JSON.stringify(res), before);
 });
 
 test('stars', () => {
